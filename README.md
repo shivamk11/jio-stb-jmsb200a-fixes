@@ -164,6 +164,7 @@ Everything core now works. If you want these extras:
 | [docs/package_allowlist.md](docs/package_allowlist.md) | Which 9 Jio packages **must never be disabled** (or your remote breaks) vs ~40 safe to disable |
 | [docs/smali_patches.md](docs/smali_patches.md) | All 17 Smali edits in `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (if you're on a firmware other than `24.1.39` / `25.1.9`) |
 | [docs/firmware_differences.md](docs/firmware_differences.md) | Side-by-side comparison of `24.1.39` vs `25.1.9` |
+| [docs/vs_krishnasen_jiostb.md](docs/vs_krishnasen_jiostb.md) | Package & APK differences compared to `krishnasen2401/jiostb` |
 
 ---
 
