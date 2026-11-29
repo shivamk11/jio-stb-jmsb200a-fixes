@@ -1,116 +1,78 @@
-# Root Causes — Technical Deep Dive
+# Root Causes — Technical Breakdown
 
-This document explains the technical root cause of each issue on the JMSB200A running firmware 24.1.39, and why the fix works.
-
----
-
-## 1. `user_setup_complete=0` — The Root of All Evil
-
-Firmware 24.1.39 ships the box with `user_setup_complete=0` in the secure settings store. This is a flag that Android's setup wizard (`SetupWizard`) uses to track whether the first-boot provisioning has been completed.
-
-The flag is checked in:
-- **`PhoneWindowManager.interceptKeyBeforeDispatching()`** — before routing any key event, the system checks whether setup is complete. If not, `KEYCODE_HOME` is consumed by the setup activity.
-- **`DefaultHomePicker`** — the home app selection logic skips user-specified launchers during setup, forcing the Jio FTI launcher.
-
-On **firmware 25.1.9**, the provisioning flow completes automatically during first boot, setting this to `1`. On 24.1.39, it never completes — possibly because the Jio FTI app was disabled before setup finished.
-
-**What `user_setup_complete=1` does**: Signals Android that setup is done, allowing `PhoneWindowManager` to route Home key events to the actual default launcher. The launcher preference was always correct in `package-restrictions.xml`; it just wasn't being reached.
+Why core Android TV functionality is broken on the JMSB200A and what the fix does at the system level.
 
 ---
 
-## 2. `voice_recognition_service` vs `voice_interaction_service` — The Most Subtle Bug
+## 1. Home Key — `user_setup_complete=0`
 
-Android TV uses **two separate** secure settings for voice:
+Firmware 24.1.39 ships with `user_setup_complete=0` in the secure settings store. This flag tells Android whether the first-boot provisioning wizard has completed.
+
+`PhoneWindowManager.interceptKeyBeforeDispatching()` checks this flag before routing any key event. When it is `0`, `KEYCODE_HOME` is consumed by the setup activity — not forwarded to whichever app is registered as the default home. The launcher preference in `package-restrictions.xml` is correct; it just never gets reached.
+
+On firmware 25.1.9 this flag is `1` out of the box because the provisioning flow completes during first boot. On 24.1.39 it doesn't — likely because Jio's FTI setup app was disabled before it could write the flag.
+
+**Fix:** Set `user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`. No reboot needed; the key routing change takes effect immediately.
+
+---
+
+## 2. Mic/Voice Key — Two Separate Settings, One Missed
+
+Android TV uses **two distinct** secure settings for voice:
 
 | Setting | Purpose | Katniss class path |
 |---|---|---|
-| `voice_interaction_service` | The assistant UI session manager | `com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService` |
-| `voice_recognition_service` | The speech-to-text engine | `com.google.android.katniss/com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService` |
+| `voice_interaction_service` | Assistant UI session manager | `...KatnissVoiceInteractionService` |
+| `voice_recognition_service` | Speech-to-text engine | `...KatnissRecognitionService` |
 
-Notice the **different class paths** — the interaction service uses the short relative path `.search.serviceapi.KatnissVoiceInteractionService`, while the recognition service uses the full absolute path `com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService`.
-
-On firmware 24.1.39, `voice_recognition_service` was set to:
+These have **different class paths**. Every existing guide (and most ADB debloat scripts) only sets `voice_interaction_service`. On firmware 24.1.39, `voice_recognition_service` ships pointing at:
 ```
 com.android.app.jio.voiceassist/.voice.VoiceService.VoiceServiceWrapper
 ```
+That app is disabled. Android tries to bind the STT engine, gets nothing, and the mic key fires but speech recognition silently fails — the assistant session starts and immediately collapses.
 
-This is the Jio voice app, which was also disabled. When Android tries to start the STT engine and the bound service is gone, the mic button's keyevent fires but nothing handles the speech recognition, so Katniss's assistant session starts but immediately fails silently.
-
-**Why every guide misses this**: Most guides — and even the original Box 1 Magisk `service.sh` — only set `voice_interaction_service`. The recognition service was not on the radar.
-
----
-
-## 3. MicBridge — The Missing Link
-
-The Jio JMSB200A remote sends the mic button as a hardware key event. The standard Android `KEYCODE_ASSIST` handling in `PhoneWindowManager` calls `startVoiceAssist()`, which starts a Katniss session. But the mic button on Jio's remote sends a **different keycode** than `KEYCODE_ASSIST` on some firmware versions.
-
-`dev.dedsec.micbridge` is an accessibility service that:
-1. Receives key events system-wide via `AccessibilityService.onKeyEvent()`
-2. Detects the mic button's specific keycode
-3. Fires a broadcast or intent that triggers Katniss correctly
-
-Without MicBridge in `enabled_accessibility_services`, the mic button press is received but not routed to Katniss.
-
----
-
-## 4. Katniss Version — Minimum 7.x Required
-
-Katniss `4.9.0` (versionCode 13003570) was the version bundled with firmware 24.1.39. This version predates the unified `KEYCODE_ASSIST` handling in Katniss's `VoiceInteractionService` implementation. It listens for a narrower set of triggers and does not properly bind when invoked from MicBridge's accessibility event path.
-
-Katniss `7.55.87+964183260.01` (versionCode 15040477) on firmware 25.1.9 handles both `KEYCODE_ASSIST` and accessibility-service-triggered launches correctly.
-
----
-
-## 5. `com.jiostb.inactivitytimer` — System App Not in 25.1.9
-
-This is a priv-app bundled at `/system/priv-app/JioSTBInactivityTimer/JioSTBInactivityTimer.apk`. It runs as a persistent background service and reads:
-```json
-{"inactivity_status":true,"inactivity_window_timeout":1680000}
+**Fix:** Set both settings to Katniss. The recognition service class path is:
 ```
-(28 minutes = 1,680,000 ms) from the `jio_inactivity_config` global setting.
+com.google.android.katniss/com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService
+```
 
-When no key events are received for the configured duration, it draws a fullscreen overlay warning (via `WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY`) and then calls `PowerManager.goToSleep()`.
-
-**Why it's not on 25.1.9**: The app was removed in that firmware version, presumably replaced by standard Android screen timeout settings.
-
-**Three-layer fix**:
-1. **Settings**: Set `inactivity_window_timeout=0` and `inactivity_status=false` — the app reads this and disables itself without restart
-2. **`pm disable`**: Prevents the service from starting on next boot
-3. **Magisk `.replace`**: An empty file at `system/priv-app/JioSTBInactivityTimer/.replace` in a Magisk module causes Magisk's overlayfs to present an empty directory at that path, hiding the system APK entirely. Takes effect after reboot.
+**Boot persistence:** These settings can be reset by a Jio OTA or system restore. The `jio-fixes` Magisk module's `service.sh` re-applies them on every boot after `sys.boot_completed=1`.
 
 ---
 
-## 6. CleanYourTV UID Mismatch
+## 3. Google Assistant Settings Crash — Jio App Intercepting Settings Navigation
 
-Android assigns UIDs to installed user apps sequentially starting at 10000. The UID an app receives depends on what other apps were installed before it.
+When you navigate to Settings → Device Preferences → Google Assistant, `TvSettingsActivity` launches an Intent to show the voice interaction service's settings fragment.
 
-On firmware 25.1.9 (Box 1), `com.gathin.tvhome` was installed at some point and received UID `10125`.  
-On firmware 24.1.39 (Box 2), with fewer pre-installed user apps, it received UID `10047`.
+`com.android.app.jio.voiceassist` is registered as a `VoiceInteractionService` in its manifest. Android's `PackageManager.resolveService()` picks it up. Settings tries to open Jio's settings UI; the app doesn't respond (broken/partially disabled); Settings waits on a Binder call that never returns; the system's ANR watchdog kills the Settings activity. This manifests as the whole Settings app crashing or the box hanging.
 
-Files in `/sdcard/Android/data/com.gathin.tvhome/files/` are owned by the UID. If files were `adb push`ed from Box 1, they'd be owned by `10125:ext_data_rw`, which Box 2's `10047` UID cannot read.
-
-**Fix**: `chown -R 10047:ext_data_rw /sdcard/Android/data/com.gathin.tvhome/files/`
-
-Always check the actual UID with `dumpsys package com.gathin.tvhome | grep userId` before running this.
+**Fix:** `pm disable-user --user 0 com.android.app.jio.voiceassist` removes it from the resolver. Settings now correctly finds only Katniss and navigates to it without crashing.
 
 ---
 
-## 7. `com.android.app.jio.voiceassist` — The Settings Crash
+## 4. Inactivity Sleep Overlay — System Priv-App Not in 25.1.9
 
-When you navigate to Settings → Device Preferences → Google Assistant, Android's `TvSettingsActivity` launches an Intent to show the voice interaction service settings. With `voice_interaction_service` pointing at Katniss, it should launch Katniss's settings fragment.
+`com.jiostb.inactivitytimer` lives at `/system/priv-app/JioSTBInactivityTimer/`. It runs as a persistent service, reads `jio_inactivity_config` from global settings, and when no key events are received for the configured duration it:
+1. Draws a fullscreen `TYPE_APPLICATION_OVERLAY` window with a countdown warning
+2. Calls `PowerManager.goToSleep()` when the countdown expires
 
-However, `com.android.app.jio.voiceassist` registers itself as a `VoiceInteractionService` in the manifest and was not properly deregistered. The Settings app resolves it via `PackageManager.resolveService()` and tries to show Jio's settings UI. Since the app is broken/partially disabled, the Settings activity hangs waiting for the Jio app to respond, and the system eventually kills it — manifesting as a crash.
+The default config on 24.1.39 is `inactivity_window_timeout=1680000` (28 minutes). The app is **absent from firmware 25.1.9**.
 
-**Fix**: `pm disable-user --user 0 com.android.app.jio.voiceassist` removes it from the resolver set, so Settings correctly finds only Katniss.
+**Three-layer fix:**
+- **Layer 1 (settings):** Set `inactivity_window_timeout=0` and `inactivity_status=false`. The app reads this at runtime and disarms itself without needing a restart.
+- **Layer 2 (pm disable):** `pm disable-user --user 0` prevents the service from starting on future boots.
+- **Layer 3 (Magisk `.replace`):** An empty `.replace` file placed at `system/priv-app/JioSTBInactivityTimer/.replace` inside a Magisk module causes Magisk's overlayfs to present an **empty directory** at that path on the read-only system partition. The APK becomes invisible to the package manager entirely. Requires reboot to activate.
 
 ---
 
-## 8. Accidental Debloat of Hardware Packages
+## 5. Critical Jio Packages That Must Stay Enabled
 
-The initial debloat script (copied from generic Jio debloat guides) listed packages that look like Jio UI bloat but are actually used by the hardware driver layer:
+Several Jio packages look like UI bloat but sit in the hardware/driver layer:
 
-- `com.jio.remote.btserver` — the Bluetooth RFCOMM server that pairs and receives commands from the physical BT remote control. Disabling this makes the remote work over IR only (if supported) or not at all.
-- `com.jio.sdk` — a shared library package imported by several Jio system components. Disabling it causes cascading failures.
-- `com.jio.stb.bluetooth.profile.overlay` / `com.jio.stb.settings.provider.overlay` / other overlays — these override default Android TV overlay values (button mappings, settings defaults) with device-specific ones. Without them, some settings pages show wrong options.
+- **`com.jio.remote.btserver`** — Bluetooth RFCOMM server that pairs and receives commands from the physical BT remote. Disabling this makes the remote non-functional (falls back to IR only, if supported).
+- **`com.jio.sdk`** — Shared library package imported by other Jio system components in the hardware abstraction layer.
+- **Overlay packages** (`com.jio.doubletaphome.overlay`, `com.jio.stb.bluetooth.profile.overlay`, `com.jio.stb.settings.provider.overlay`, `com.jio.tvsettings.overlay`, `com.jio.overlay.common`) — These use Android's RRO (Runtime Resource Overlay) system to override default AOSP values with device-specific ones. Without them, button mappings and settings pages show wrong behaviour.
+- **`com.jio.stb.rcuupdate`** — Remote control firmware update mechanism.
+- **`com.rjil.jiostbsetting`** — STB settings ContentProvider. Other settings components query it; disabling it cascades.
 
-**Lesson**: Always test with the remote after any debloat session. If the remote stops responding, re-enable all Jio BT and overlay packages first.
+If you disabled any of these, `pm enable <package>` restores them immediately without a reboot.

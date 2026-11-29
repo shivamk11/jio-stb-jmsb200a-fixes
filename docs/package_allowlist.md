@@ -1,112 +1,106 @@
-# Package Allowlist — What to Disable vs Keep
+# Package Allowlist — What to Keep vs Disable
 
-## ⛔ Must Keep Enabled (Critical Hardware Packages)
-
-Disabling these will break remote control, Bluetooth, overlays, or settings.
-
-| Package | Reason to Keep |
-|---|---|
-| `com.jio.doubletaphome.overlay` | Home button double-tap RCU behavior |
-| `com.jio.overlay.common` | Common UI overlays (required by settings) |
-| `com.jio.remote.btserver` | **Bluetooth remote server** — kills remote if disabled |
-| `com.jio.sdk` | Shared SDK — cascades to other Jio system components |
-| `com.jio.stb.bluetooth.profile.overlay` | BT profile overlay |
-| `com.jio.stb.rcuupdate` | Remote firmware update mechanism |
-| `com.jio.stb.settings.provider.overlay` | Settings provider overlay |
-| `com.jio.tvsettings.overlay` | TV settings overlay |
-| `com.rjil.jiostbsetting` | STB settings provider (ContentProvider for settings) |
+> [!CAUTION]
+> **Read the "Must Keep" section before running any debloat script.** Disabling the wrong packages kills the Bluetooth remote.
 
 ---
 
-## ✅ Safe to Disable (Jio Bloat — No Hardware Impact)
+## Must Keep Enabled
+
+These packages control Bluetooth remote, UI overlays, and settings. Do not disable them.
+
+| Package | What breaks if disabled |
+|---|---|
+| `com.jio.remote.btserver` | Bluetooth remote stops working entirely |
+| `com.jio.sdk` | Cascades to other Jio hardware components |
+| `com.jio.doubletaphome.overlay` | Home button double-tap behaviour |
+| `com.jio.overlay.common` | Common UI overlays used by settings |
+| `com.jio.stb.bluetooth.profile.overlay` | BT profile configuration |
+| `com.jio.stb.rcuupdate` | Remote firmware update mechanism |
+| `com.jio.stb.settings.provider.overlay` | Settings ContentProvider |
+| `com.jio.tvsettings.overlay` | TV settings pages |
+| `com.rjil.jiostbsetting` | STB settings provider (ContentProvider) |
+
+To re-enable any of these after accidentally disabling:
+```bash
+adb shell pm enable <package>
+```
+
+---
+
+## Safe to Disable
 
 Use `adb shell pm disable-user --user 0 <package>` for all of these.
 
-### Jio Media & Entertainment Apps
-| Package | App Name |
-|---|---|
-| `com.jio.media.livetv` | JioTV Live |
-| `com.jio.media.jiotvplus` | JioTV+ |
-| `com.jio.media.jiobeats` | JioSaavn (old) |
-| `com.jio.myjiotv` | MyJio TV |
-| `com.jio.yt` | Jio YouTube wrapper |
-| `com.jiotv.sonyliv` | SonyLIV (Jio-bundled) |
-| `com.jiostb.jiogames` | Jio Games |
-| `in.startv.hotstar` | Hotstar (Jio-bundled) |
-| `com.suntv.sunnxt` | SunNXT (Jio-bundled) |
-| `com.zee5.aosp` | Zee5 (Jio-bundled) |
-| `com.etvwin.androidtv` | ETV Win |
-| `com.hoichoi.mitv` | Hoichoi |
-| `com.netflix.partnertoken` | Netflix partner token |
-| `com.jio.stb.catv` | Jio Cable TV |
-| `com.jio.bioscopecontentservice` | Jio Bioscope content |
+> [!NOTE]
+> Most of these are system-signed priv-apps and cannot be uninstalled — only disabled. `adb uninstall` will fail. That's expected.
 
-### Jio Voice & AI
-| Package | App Name |
-|---|---|
-| `com.android.app.jio.voiceassist` | **Jio Voice Assistant** ← disabling this fixes Settings crash |
-| `com.jio.stb.bot` | Jio STB bot |
-| `com.jio.adc.aka` | Jio ADC AKA (AI assistant component) |
-| `com.jio.adc.embedded` | Jio ADC Embedded |
-
-### Jio System Services (Safe to Disable)
+### Jio Voice & AI (disable these — they break core Android TV voice)
 | Package | Notes |
 |---|---|
-| `com.jiostb.inactivitytimer` | **Inactivity overlay** ← this is the sleep overlay |
-| `com.jio.screensaver` | Jio screensaver (replace with Google Backdrop) |
-| `com.jiostb.fti` | First-Time-Install / setup wizard |
-| `com.jio.universalsetup` | Universal setup |
+| `com.android.app.jio.voiceassist` | **Causes Settings → Google Assistant to crash. Disable this first.** |
+| `com.jio.stb.bot` | Jio STB bot |
+| `com.jio.adc.aka` | Jio AI assistant component |
+| `com.jio.adc.embedded` | Jio AI embedded component |
+
+### Jio System Services
+| Package | Notes |
+|---|---|
+| `com.jiostb.inactivitytimer` | **The 28-min sleep overlay. Disable this.** |
+| `com.jiostb.fti` | First-time-install / setup wizard (safe to disable after setup) |
+| `com.jio.universalsetup` | Setup wizard component |
+| `com.jio.screensaver` | Jio screensaver |
 | `com.jio.appoptimizer` | Jio app optimizer |
 | `com.jio.backgroundscheduler` | Jio background scheduler |
 | `com.jio.dialserver` | Jio dial server |
-| `com.jio.httpupdate` | Jio HTTP OTA update |
+| `com.jio.httpupdate` | Jio HTTP OTA update client |
 | `com.jio.smartmemorymanager` | Jio RAM manager |
 | `com.jio.stbadservice` | Jio ad service |
-| `com.jio.stb.remotediagnose` | Remote diagnostics |
-| `com.jio.stb.tifextn` | TIF extension |
+| `com.jio.stb.remotediagnose` | Remote diagnostics (ISP access) |
+| `com.jio.stb.tifextn` | TV Input Framework extension |
 | `com.jio.stbwidget` | Jio STB widget |
-| `com.jio.systemstats` | Jio system stats |
+| `com.jio.systemstats` | Jio system telemetry |
 | `com.jio.tr069client` | TR-069 OTA management (ISP remote access) |
 | `com.jio.usbupdate` | USB firmware update |
-| `com.jio.store` | Jio App Store |
-| `com.jio.web` | Jio Browser |
-| `com.jio.jiocloudpc` | JioCloud PC |
-| `com.jio.jiocall` | JioCall |
-| `com.jio.jiopay` | JioPay |
 | `com.jio.controlcentre` | Jio Control Centre |
 | `com.jio.product.exploremyremote` | "Explore my remote" tutorial |
 | `com.jio.profileutility` | Profile utility |
 | `com.jio.stb.hotellauncher` | Hotel mode launcher |
-| `com.jio.rcuupdate` | Duplicate RCU update (different from `stb.rcuupdate`) |
-| `com.jio.myhome.mediasharedmp` | Media share |
-| `com.jio.jiosmartsecurityserver` | Security server (can't disable — SecurityException) |
+| `com.jio.rcuupdate` | Duplicate RCU update entry |
 | `com.media.jio.sso.stb` | Jio SSO |
-| `com.rjil.jio.stb.commandreceiver` | Command receiver |
-| `com.rjil.podlogservice` | Pod log service |
+| `com.rjil.jio.stb.commandreceiver` | ISP command receiver |
+| `com.rjil.podlogservice` | Log uploader |
 | `com.rjl.mobileremote.receiver` | Mobile remote receiver |
 | `com.aksys.jiogamepad` | Jio gamepad |
-| `com.omni.sci` | Omni SCI |
-| `com.omni.simplesetup` | Omni simple setup |
-| `com.inn.nvengineer` | NVEngineer |
-| `com.android.talkback` | TalkBack (accessibility, not needed) |
-| `com.droidlogic.mictoggle` | Droidlogic mic toggle |
-| `com.reverie.swalekh.abctv` | Reverie Swalekh keyboard |
-| `com.jio.media.jionewsstb` | Jio News STB |
-| `com.iwedia.ui.rjio.launcher.reliance` | Jio FTI launcher (old Reliance one) |
+| `com.omni.sci` | OEM component |
+| `com.omni.simplesetup` | OEM setup |
+| `com.inn.nvengineer` | OEM component |
+| `com.droidlogic.mictoggle` | Droidlogic mic toggle (redundant with Katniss) |
+| `com.iwedia.ui.rjio.launcher.reliance` | Old Reliance/Jio FTI launcher |
 
-### Packages That Cannot Be Disabled (SecurityException)
-| Package | Workaround |
-|---|---|
-| `com.jio.jiosmartsecurityserver` | Magisk `.replace` file (future) |
+### Jio Media Apps (optional — disable if you use your own apps)
+| Package |
+|---|
+| `com.jio.media.livetv` |
+| `com.jio.media.jiotvplus` |
+| `com.jio.media.jiobeats` |
+| `com.jio.myjiotv` |
+| `com.jio.yt` |
+| `com.jio.store` |
+| `com.jio.web` |
+| `com.jio.jiocloudpc` |
+| `com.jio.jiocall` |
+| `com.jio.jiopay` |
+| `com.jiotv.sonyliv` |
+| `com.jiostb.jiogames` |
+| `com.jio.stb.catv` |
+| `com.jio.bioscopecontentservice` |
+| `com.netflix.partnertoken` |
 
 ---
 
-## ✅ Recommended Replacements
+## Cannot Be Disabled (SecurityException)
 
-| Jio App | Replacement |
+| Package | Workaround |
 |---|---|
-| Jio Voice Assistant | Google Katniss (built-in) |
-| Jio Screensaver | Google Backdrop |
-| Jio Keyboard (Swarachakra) | Gboard (`com.google.android.inputmethod.latin`) |
-| Jio FTI Launcher | CleanYourTV (`com.gathin.tvhome`) |
-| Jio App Store | Aurora Store |
+| `com.jio.jiosmartsecurityserver` | Add a Magisk `.replace` file at the system APK path |
