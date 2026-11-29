@@ -1,0 +1,6 @@
+id=jio-fixes
+name=Jio Fixes
+version=v1.0
+versionCode=1
+author=community
+description=Persist Katniss voice settings and hide inactivity timer APK on boot
