@@ -33,22 +33,32 @@ adb -s YOUR_BOX_IP:5555 shell su -c id   # → uid=0(root)
 
 ---
 
-## Quick Fix
+## Quick Fix (One Magisk Zip)
+
+Download **`jio-fixes.zip`** from [**Releases**](https://github.com/shivamk11/jio-stb-jmsb200a-fixes/releases/latest) and flash it in Magisk Manager (or via ADB):
+
+```bash
+adb push jio-fixes.zip /sdcard/
+adb shell su -c 'magisk --install-module /sdcard/jio-fixes.zip'
+adb reboot
+```
+
+**What `jio-fixes.zip` does automatically:**
+- Detects your firmware (`24.1.39` or `25.1.9`) in `customize.sh`, installs only the matching patched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk`, deletes unused files, and clears `/data/system/package_cache/*`.
+- Applies all provisioning flags (`user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`), voice settings (`voice_recognition_service`, `voice_interaction_service`, `assistant`), and inactivity timer disables on every boot via `service.sh`.
+- Ensures `com.android.app.jio.voiceassist` and `com.jiostb.inactivitytimer` are disabled, and the 9 critical Jio hardware packages stay enabled.
+- Applies HDMI-CEC, boot animation, keylayout, and RRO overlays systemlessly.
+
+### Optional: Full Debloat + Verification via ADB
+If you also want to disable the remaining ~40 optional Jio bloat packages (or verify everything post-reboot):
 
 ```bash
 git clone https://github.com/shivamk11/jio-stb-jmsb200a-fixes
 cd jio-stb-jmsb200a-fixes
 
-# Edit the IP at the top of the script
-nano scripts/apply_all_fixes.sh
-
-chmod +x scripts/apply_all_fixes.sh
+# Edit the IP at the top of the scripts, then:
+chmod +x scripts/apply_all_fixes.sh scripts/verify_all.sh
 ./scripts/apply_all_fixes.sh
-
-# Reboot, then verify
-adb -s YOUR_BOX_IP:5555 reboot
-# wait ~60 seconds
-chmod +x scripts/verify_all.sh
 ./scripts/verify_all.sh
 ```
 
