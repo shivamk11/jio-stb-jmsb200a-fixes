@@ -45,8 +45,19 @@ check "voice_interaction_service → Katniss" \
 
 echo ""
 echo "--- Jio bloat disabled ---"
-check "Jio inactivity timer disabled" \
-  "$BOX shell pm list packages -d | grep inactivitytimer" "inactivitytimer"
+# inactivitytimer: either disabled (shows in -d list) OR fully hidden by Magisk .replace (not in list at all)
+INACTIV_PKG=$($BOX shell pm list packages -d | grep inactivitytimer || true)
+INACTIV_PKG_ALL=$($BOX shell pm list packages | grep inactivitytimer || true)
+if [ -n "$INACTIV_PKG" ]; then
+  echo "  ✅ Jio inactivity timer — disabled (pm)"
+  ((PASS++))
+elif [ -z "$INACTIV_PKG_ALL" ]; then
+  echo "  ✅ Jio inactivity timer — hidden by Magisk .replace (best)"
+  ((PASS++))
+else
+  echo "  ❌ Jio inactivity timer — still ENABLED"
+  ((FAIL++))
+fi
 check "Jio voice assist disabled" \
   "$BOX shell pm list packages -d | grep voiceassist" "voiceassist"
 check "Jio screensaver disabled" \
