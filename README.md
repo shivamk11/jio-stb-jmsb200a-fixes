@@ -13,8 +13,10 @@ This repo does **not** tell you what apps to install or how to set up your launc
 | 1 | **Home key does nothing** | `user_setup_complete=0` — Android intercepts the key before it reaches the launcher |
 | 2 | **Mic/voice key does nothing** | `voice_recognition_service` points at a disabled Jio app instead of Google |
 | 3 | **Settings → Device Preferences → Google Assistant crashes/hangs** | Jio voice assistant app intercepts the Settings navigation path |
-| 4 | **Box sleeps after 28 min of no key press** | `com.jiostb.inactivitytimer` system app running with a hardcoded overlay |
-| 5 | **Re-enabling packages accidentally kills the remote** | 9 Jio packages look like bloat but control Bluetooth remote and UI overlays |
+| 4 | **Box sleeps after 28 min of no key press** | `com.jiostb.inactivitytimer` system app with a hardcoded overlay |
+| 5 | **Re-enabling packages after debloat kills the remote** | 9 Jio packages look like bloat but control Bluetooth remote and UI overlays |
+
+The **Magisk module** (`magisk-module/`) persists the fixes across reboots and handles the deeper system-level fixes that `adb shell settings` alone cannot reach — see [Magisk Module](#magisk-module) below.
 
 ---
 
@@ -74,12 +76,8 @@ No reboot needed. Home key works immediately.
 
 **Root cause:** Two compounding issues:
 
-1. `voice_recognition_service` points at `com.android.app.jio.voiceassist` (a disabled Jio app). This is the STT engine setting — different from `voice_interaction_service`. Every existing guide only sets the interaction service and misses this one.
-2. On firmware 24.1.39, Katniss ships as v4.9.0 which doesn't respond to `KEYCODE_ASSIST`. Update it via the Play Store or Aurora Store on the box.
-
-> **The critical distinction:**
-> - `voice_interaction_service` → assistant UI session manager
-> - `voice_recognition_service` → speech-to-text engine ← **different class path, commonly missed**
+1. `voice_recognition_service` points at `com.android.app.jio.voiceassist` (a disabled Jio app). This is the STT engine setting — different from `voice_interaction_service`. **Every existing guide only sets the interaction service and misses this one.**
+2. The Jio remote sends the mic button on a hardware keycode that must be mapped to `VOICE_ASSIST` in the kernel's keylayout file for the device (`Vendor_2717_Product_32b9.kl`). The Magisk module includes this keylayout.
 
 ```bash
 # Assistant UI
@@ -94,7 +92,7 @@ adb shell settings put secure voice_recognition_service \
   com.google.android.katniss/com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService
 ```
 
-These settings survive until something resets them (e.g. a Jio OTA). Install the [Magisk module](#magisk-module) to re-apply them on every boot.
+These settings can be reset by a Jio OTA. The Magisk module's `service.sh` re-applies them on every boot.
 
 ---
 
@@ -115,25 +113,19 @@ adb shell am force-stop com.android.app.jio.voiceassist
 
 **Symptom:** After ~28 minutes of no key press, a fullscreen overlay appears saying the box will sleep, then the box sleeps.
 
-**Root cause:** `com.jiostb.inactivitytimer` is a system priv-app at `/system/priv-app/JioSTBInactivityTimer/`. It reads `jio_inactivity_config` from global settings and draws a `TYPE_APPLICATION_OVERLAY` window when idle. It is not present on firmware 25.1.9.
-
-Three-layer fix (apply all three for full coverage):
+**Root cause:** `com.jiostb.inactivitytimer` is a system priv-app. It reads `jio_inactivity_config` from global settings and sleeps the box when idle. It is not present on firmware 25.1.9.
 
 ```bash
-# Layer 1: Tell the app to disable itself via its own config
+# Disable via app's own config (immediate effect)
 adb shell settings put global jio_inactivity_config \
   '{"inactivity_status_modified_time":1420050614948,"inactivity_status":false,"inactivity_window_timeout":0}'
 adb shell settings put global jio_inactivity_dismiss 1
 
-# Layer 2: Prevent it from starting on next boot
+# Prevent restart on boot
 adb shell pm disable-user --user 0 com.jiostb.inactivitytimer
-
-# Layer 3: Hide the system APK via Magisk (survives OTA resets)
-adb shell su -c 'mkdir -p /data/adb/modules/jio-fixes/system/priv-app/JioSTBInactivityTimer'
-adb shell su -c 'touch /data/adb/modules/jio-fixes/system/priv-app/JioSTBInactivityTimer/.replace'
 ```
 
-Reboot after Layer 3. After reboot, `ps -A | grep inactiv` should return nothing.
+The Magisk module's `.replace` file hides the system APK entirely — the most permanent fix, taking effect after reboot.
 
 ---
 
@@ -154,33 +146,104 @@ Reboot after Layer 3. After reboot, `ps -A | grep inactiv` should return nothing
 | `com.jio.tvsettings.overlay` | TV settings overlay |
 | `com.rjil.jiostbsetting` | STB settings provider |
 
-If you accidentally disabled any of these:
-```bash
-adb shell pm enable com.jio.remote.btserver
-# repeat for each package above
-```
+If you accidentally disabled any of these: `adb shell pm enable <package>`
 
-For the full categorized list of what is safe to disable, see [docs/package_allowlist.md](docs/package_allowlist.md).
+For the full categorized list, see [docs/package_allowlist.md](docs/package_allowlist.md).
 
 ---
 
 ## Magisk Module
 
-The `magisk-module/` directory contains the `jio-fixes` module. It does two things:
+The module handles everything that `adb shell settings` alone cannot — framework patches, persistent system properties, keylayout files, and system APK replacements. It is **required** for a fully working box, not optional.
 
-1. **`service.sh`** — re-applies the three voice service settings on every boot, so a Jio OTA or system reset can't break mic/voice again.
-2. **`.replace` file** — hides the `JioSTBInactivityTimer` system APK via Magisk's overlayfs so it can never load.
+### What it contains
 
-**Install via ADB:**
+Included directly in `magisk-module/`:
+```
+magisk-module/
+├── module.prop
+├── service.sh                              # Voice assistant fix (runs every boot)
+├── post-fs-data.sh                         # Boot animation fix (runs before data mount)
+├── system.prop                             # HDMI-CEC + boot video system properties
+└── system/
+    ├── media/
+    │   ├── bootanimation.zip               # Clean 4-dot boot animation (no Jio video)
+    │   └── sleep_wakeup_sound.mp3          # 0-byte file to mute Jio sleep/wake chime
+    ├── priv-app/
+    │   ├── JioLauncher/.replace            # Hides stock Jio launcher
+    │   └── JioSTBInactivityTimer/.replace  # Hides inactivity timer APK
+    ├── product/overlay/
+    │   ├── DoubleTapHomeOverlay.apk        # Double-tap Home opens Recent Apps
+    │   └── TvSettingsOverlay.apk           # Exposes HDR Policy in Display & Sound
+    └── usr/keylayout/
+        └── Vendor_2717_Product_32b9.kl     # Keylayout (incl. Xiaomi RC hotkeys & VOICE_ASSIST)
+```
+
+Firmware-specific patched binaries (build from your own box's stock files — see [docs/smali_patches.md](docs/smali_patches.md)):
+```
+magisk-module/system/
+├── framework/services.jar                  # 10 Smali edits (HDMI-CEC, remote keys, signature bypass)
+├── priv-app/PackageInstaller/
+│   ├── .replace
+│   └── PackageInstaller.apk                # 1 Smali edit (enable sideloading)
+└── system_ext/priv-app/DroidTvSettings/
+    ├── .replace
+    └── DroidTvSettings.apk                 # 6 edits (CEC volume toggle + BLE remote pairing)
+```
+
+### Component breakdown
+
+**`service.sh` — Voice assistant persistence**
+Runs after every boot once `sys.boot_completed=1`. Re-applies all three voice service settings (`voice_interaction_service`, `assistant`, `voice_recognition_service`) so a Jio OTA or system restore cannot silently break the mic key again.
+
+**`post-fs-data.sh` — Boot animation**
+Runs before the data partition is mounted. Disables Jio's proprietary boot video (`persist.vendor.media.bootvideo=0`, `persist.sys.bootvideo=0`) and restarts `bootanim` so `bootanimation.zip` plays instead.
+
+**`system.prop` — HDMI-CEC + boot video**
+Sets system properties at boot:
+- `persist.jio.hdmi.cec.enable=true` — enables HDMI-CEC
+- `persist.vendor.media.bootvideo=0` / `persist.sys.bootvideo=0` — disables Jio boot video
+
+**`services.jar` — HDMI-CEC, Remote Keys & Signature Bypass (10 Smali edits)**
+Pull your own box's `/system/framework/services.jar` and apply the 10 Smali edits in [docs/smali_patches.md](docs/smali_patches.md):
+- **HDMI-CEC:** Enables PCM volume passthrough to TV, falls back to local 0–100 slider when CEC volume is off, removes the *"set up universal remote"* toast, and restores AOSP `handleUserControlPressed` so your TV remote controls the STB.
+- **Remote & Voice:** Stops Jio from hijacking `KEYCODE_VOICE_ASSIST`, stops `GlobalKeyManager` from swallowing hotkeys for the uninstalled Jio launcher, and adds Google TV's `com.google.android.tv.remote.service` to `TvRemoteProviderWatcher`.
+- **Signature bypass:** Allows patched `DroidTvSettings.apk` to keep `android.uid.system`.
+
+**`PackageInstaller.apk` — Sideloading Fix (1 Smali edit)**
+Stock Jio firmware sets `mSuppressAppInstall = 1` to block sideloaded APKs. Changing it to `0` restores native APK installation.
+
+**`DroidTvSettings.apk` — CEC Volume Toggle & BLE Remote Pairing (6 edits)**
+Adds the **CEC volume control** switch in `hdmicec.xml` / `HdmiCecFragment` and fixes `BluetoothScanner` / `BluetoothDevicePairer` / `InputDeviceCriteria` so third-party BLE HID remotes can pair in **Add accessory**.
+
+**Overlays & Keylayout**
+- `DoubleTapHomeOverlay.apk` — sets `config_doubleTapOnHomeBehavior=1` (double-tap Home opens Recent Apps).
+- `TvSettingsOverlay.apk` — exposes HDR Policy in Display & Sound.
+- `Vendor_2717_Product_32b9.kl` — `Generic.kl` with `BUTTON_1`/`BUTTON_2` for Xiaomi Mi Box S RC hotkeys and `VOICE_ASSIST` mappings.
+
+**`.replace` files — System APK hiding**
+Empty files that tell Magisk's overlayfs to hide `JioLauncher` and `JioSTBInactivityTimer` without modifying the read-only system partition.
+
+> [!IMPORTANT]
+> `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` differ between firmware `24.1.39` and `25.1.9` and are **not** included as prebuilt binaries in this repo. Follow [docs/smali_patches.md](docs/smali_patches.md) to patch your own firmware's files, and see [docs/firmware_differences.md](docs/firmware_differences.md) for what differs across firmwares.
+
+### Installing the module
+
+> [!NOTE]
+> `apply_all_fixes.sh` sets up `service.sh`, the `.replace` files, and `module.prop` directly via ADB. For the binary components (`services.jar`, `PackageInstaller.apk`, `DroidTvSettings.apk`, overlay APKs, keylayout), install the full module zip via Magisk Manager.
+
 ```bash
-# The module is already set up on the box if you ran apply_all_fixes.sh.
-# To install fresh on a new box:
+# Package the module
 cd magisk-module
 zip -r ../jio-fixes.zip .
+
+# Push and install
 adb push ../jio-fixes.zip /sdcard/
 adb shell su -c 'magisk --install-module /sdcard/jio-fixes.zip'
 adb reboot
 ```
+
+Or install through Magisk Manager UI: Local install → select `jio-fixes.zip`.
 
 ---
 
@@ -191,7 +254,7 @@ chmod +x scripts/verify_all.sh
 ./scripts/verify_all.sh
 ```
 
-Expected output: **16 passed, 0 failed 🎉**
+Expected output: all checks passed.
 
 ---
 
@@ -199,19 +262,18 @@ Expected output: **16 passed, 0 failed 🎉**
 
 ```
 ├── scripts/
-│   ├── apply_all_fixes.sh   # Run this first
-│   └── verify_all.sh        # Run after reboot to confirm
-├── magisk-module/           # Magisk module for boot persistence
-│   ├── module.prop
-│   ├── service.sh           # Re-applies voice settings on every boot
-│   └── system/priv-app/JioSTBInactivityTimer/.replace
+│   ├── apply_all_fixes.sh      # ADB settings fixes + basic Magisk module scaffold
+│   └── verify_all.sh           # Post-reboot verification
+├── magisk-module/              # Universal Magisk module assets (overlays, scripts, keylayout, bootanim)
 └── docs/
-    ├── root_causes.md       # Technical explanation of each issue
-    └── package_allowlist.md # Full Jio package list — keep vs disable
+    ├── root_causes.md          # Technical explanation of each issue
+    ├── package_allowlist.md    # Full Jio package list — keep vs disable
+    ├── smali_patches.md        # Exact Smali edits for services.jar, PackageInstaller, DroidTvSettings + MGM
+    └── firmware_differences.md # What differs between 24.1.39 and 25.1.9 vs what is universal
 ```
 
 ---
 
 ## Why Does This Happen?
 
-Short answer: firmware `24.1.39` ships with `user_setup_complete=0` (provisioning never finished), `voice_recognition_service` pointing at a Jio app, and an active inactivity timer that isn't in newer firmware. See [docs/root_causes.md](docs/root_causes.md) for the full technical breakdown.
+Short answer: firmware `24.1.39` ships with `user_setup_complete=0` (provisioning never finished), `voice_recognition_service` pointing at a Jio app, an active inactivity timer absent from newer firmware, and a `services.jar` that blocks GApps. See [docs/root_causes.md](docs/root_causes.md) for the full technical breakdown.
