@@ -17,11 +17,12 @@ If you ran `1CLICK_POST_ADB_SETUP` from [`krishnasen2401/jiostb`](https://github
 | `com.droidlogic.mictoggle` | Conflicts with Google Assistant (`Katniss`) / `MicBridge` |
 
 ### Additional Bloat & ISP Packages (in `docs/package_allowlist.md` / `apply_all_fixes.sh`)
-- **Protected in `krishnasen2401/jiostb`, disabled here (safe once rooted with GApps):**
-  - `com.jio.tr069client` — `krishnasen` keeps it enabled so non-root boxes keep TCP 5555 ADB alive; once rooted with Magisk & RSA-authorized ADB, disabling it stops ISP TR-069 remote management.
-  - `com.jio.store` — `krishnasen` keeps it for non-GMS boxes; unnecessary once you have Play Store via `MGM` GApps.
-  - `com.media.jio.sso.stb` — `krishnasen` keeps it for JioTV+/LiveTV login; safe to disable if you don't use JioTV+.
-- **Extra Jio system/UI bloat:** `com.jiostb.fti`, `com.rjil.podlogservice`, `com.rjl.mobileremote.receiver`, `com.jio.dialserver`, `com.jio.smartmemorymanager`, `com.jio.stbwidget`, `com.jio.stb.bot`, `com.jio.stb.tifextn`, `com.jio.controlcentre`, `com.jio.product.exploremyremote`, `com.jio.profileutility`, `com.jio.stb.hotellauncher`, `com.jio.rcuupdate` (duplicate; keep `com.jio.stb.rcuupdate`), `com.aksys.jiogamepad`, `com.omni.sci`, `com.omni.simplesetup`, `com.inn.nvengineer`, `com.android.talkback`, `com.reverie.swalekh.abctv`.
+- **Kept enabled like `krishnasen2401/jiostb`:**
+  - `com.jio.tr069client` — kept enabled so TCP `5555` network ADB stays reliable on boot (OTAs are already frozen via `com.jio.httpupdate`, `com.jio.usbupdate`, and `com.rjil.jio.stb.commandreceiver`).
+  - `com.media.jio.sso.stb` — kept enabled in case you use JioTV+ / LiveTV.
+- **Disabled here (protected in `krishnasen` only for non-GMS boxes):**
+  - `com.jio.store` — unnecessary once you have Google Play Store via `MGM` GApps.
+- **Extra Jio system/UI & optional media bloat:** `com.jiostb.fti`, `com.rjil.podlogservice`, `com.rjl.mobileremote.receiver`, `com.jio.dialserver`, `com.jio.smartmemorymanager`, `com.jio.stbwidget`, `com.jio.stb.bot`, `com.jio.stb.tifextn`, `com.jio.controlcentre`, `com.jio.product.exploremyremote`, `com.jio.profileutility`, `com.jio.stb.hotellauncher`, `com.jio.rcuupdate` (duplicate; keep `com.jio.stb.rcuupdate`), `com.aksys.jiogamepad`, `com.omni.*`, `com.inn.nvengineer`, `com.android.talkback`, `com.reverie.swalekh.abctv`.
 - **Optional Jio/bundled OTT apps:** `com.jio.media.livetv`, `com.jio.media.jiotvplus`, `com.jio.media.jiobeats`, `com.jio.media.jionewsstb`, `com.jio.myjiotv`, `com.jio.yt`, `com.jio.web`, `com.jio.jiocloudpc`, `com.jio.jiocall`, `com.jio.jiopay`, `com.jiotv.sonyliv`, `com.jiostb.jiogames`, `com.jio.stb.catv`, `in.startv.hotstar`, `com.suntv.sunnxt`, `com.zee5.aosp`, `com.etvwin.androidtv`, `com.hoichoi.mitv`.
 
 ---

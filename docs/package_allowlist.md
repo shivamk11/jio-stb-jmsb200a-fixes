@@ -60,14 +60,12 @@ Use `adb shell pm disable-user --user 0 <package>` for all of these.
 | `com.jio.stb.tifextn` | TV Input Framework extension |
 | `com.jio.stbwidget` | Jio STB widget |
 | `com.jio.systemstats` | Jio system telemetry |
-| `com.jio.tr069client` | TR-069 OTA management (ISP remote access) |
 | `com.jio.usbupdate` | USB firmware update |
 | `com.jio.controlcentre` | Jio Control Centre |
 | `com.jio.product.exploremyremote` | "Explore my remote" tutorial |
 | `com.jio.profileutility` | Profile utility |
 | `com.jio.stb.hotellauncher` | Hotel mode launcher |
 | `com.jio.rcuupdate` | Duplicate RCU update entry |
-| `com.media.jio.sso.stb` | Jio SSO |
 | `com.rjil.jio.stb.commandreceiver` | ISP command receiver |
 | `com.rjil.podlogservice` | Log uploader |
 | `com.rjl.mobileremote.receiver` | Mobile remote receiver |
