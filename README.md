@@ -58,7 +58,7 @@ chmod +x scripts/verify_all.sh
 
 **Symptom:** Home button on remote does nothing, or launches the Jio setup wizard.
 
-**Root cause:** `user_setup_complete` is `0`. Android's `PhoneWindowManager` intercepts `KEYCODE_HOME` and routes it to the setup activity instead of your default launcher. This is a firmware 24.1.39 bug — the provisioning flow never completes automatically.
+**Root cause:** `user_setup_complete` is `0` (for example, when initial Wi-Fi/FTI setup is skipped before debloating). Android's `PhoneWindowManager` intercepts `KEYCODE_HOME` and routes it to the setup activity instead of your default launcher. Apply this on all firmwares.
 
 ```bash
 adb shell settings put secure user_setup_complete 1
@@ -113,7 +113,7 @@ adb shell am force-stop com.android.app.jio.voiceassist
 
 **Symptom:** After ~28 minutes of no key press, a fullscreen overlay appears saying the box will sleep, then the box sleeps.
 
-**Root cause:** `com.jiostb.inactivitytimer` is a system priv-app. It reads `jio_inactivity_config` from global settings and sleeps the box when idle. It is not present on firmware 25.1.9.
+**Root cause:** `com.jiostb.inactivitytimer` is a system priv-app. It reads `jio_inactivity_config` from global settings and sleeps the box when idle. Apply all three layers regardless of firmware (if the APK is absent on your build, `.replace` is simply a no-op).
 
 ```bash
 # Disable via app's own config (immediate effect)
@@ -276,4 +276,4 @@ Expected output: all checks passed.
 
 ## Why Does This Happen?
 
-Short answer: firmware `24.1.39` ships with `user_setup_complete=0` (provisioning never finished), `voice_recognition_service` pointing at a Jio app, an active inactivity timer absent from newer firmware, and a `services.jar` that blocks GApps. See [docs/root_causes.md](docs/root_causes.md) for the full technical breakdown.
+Short answer: when initial provisioning is skipped (`user_setup_complete=0`), `voice_recognition_service` points at a Jio app, the Jio inactivity timer triggers sleep overlays, and stock `services.jar`/`PackageInstaller`/`DroidTvSettings` restrict sideloading, HDMI-CEC, and BLE remotes. Apply all fixes regardless of firmware — only `boot.img` and the three patched system binaries need to be built from your own firmware's files. See [docs/root_causes.md](docs/root_causes.md) and [docs/firmware_differences.md](docs/firmware_differences.md) for details.
