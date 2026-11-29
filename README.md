@@ -1,300 +1,172 @@
-# Jio STB JMSB200A — Core Fixes
+# Jio STB JMSB200A — Complete Beginner-Friendly Setup & Fix Guide
 
-Fixes for broken core Android TV functionality on the **Jio JMSB200A** set-top box. Tested on firmware `24.1.39` and `25.1.9`.
+Turn a locked **Jio Set-Top Box (`JMSB200A`)** into a clean, working **Android TV** box (with working Home button, Voice/Mic button, Google Play Store, HDMI-CEC, Bluetooth remote pairing, and no 28-minute sleep popup).
 
-This repo does **not** tell you what apps to install or how to set up your launcher. It only fixes things that should work on a stock Android TV box but don't.
-
----
-
-## What This Fixes
-
-| # | Broken | Root Cause |
-|---|---|---|
-| 1 | **Home key does nothing** | `user_setup_complete=0` — Android intercepts the key before it reaches the launcher |
-| 2 | **Mic/voice key does nothing** | `voice_recognition_service` points at a disabled Jio app instead of Google |
-| 3 | **Settings → Device Preferences → Google Assistant crashes/hangs** | Jio voice assistant app intercepts the Settings navigation path |
-| 4 | **Box sleeps after 28 min of no key press** | `com.jiostb.inactivitytimer` system app with a hardcoded overlay |
-| 5 | **Re-enabling packages after debloat kills the remote** | 9 Jio packages look like bloat but control Bluetooth remote and UI overlays |
-
-The **Magisk module** (`magisk-module/`) persists the fixes across reboots and handles the deeper system-level fixes that `adb shell settings` alone cannot reach — see [Magisk Module](#magisk-module) below.
+Tested on both firmware **`24.1.39`** and **`25.1.9`**.
 
 ---
 
-## Prerequisites
+## Before You Start: What You Need
 
-- ADB enabled: **Settings → Device Preferences → About → Build number** (tap 7×) → **Developer Options → Network debugging**
-- Magisk installed with root working: `adb shell su -c id` must return `uid=0`
-- Mac or Linux host with `adb` in PATH
+- A **Windows, Mac, or Linux computer** on the same Wi-Fi/network as your Jio box
+- A **USB keyboard** (needed once during Factory Reset)
+- `adb` (Android Platform Tools) installed on your computer
+- Patience — follow the phases **in exact order**
 
+---
+
+## The Big Picture (All 8 Steps)
+
+> **Short answer:** Flashing `MGM` (GApps) + `jio-fixes.zip` gets you 90% of the way, **but** you still need the steps before Magisk (unlock ADB, unlock bootloader, SELinux permissive, root `boot.img`) and a couple of quick ADB commands after (freezing Jio OTA updates, setting your default launcher, and optional Play Store updates).
+
+Here is the complete order from a brand-new stock box:
+
+1. **Unlock ADB** (using `krishnasen2401/jiostb`)
+2. **Unlock Bootloader & Factory Reset** (using `JFC-Group/Housekeeping-PoC`)
+3. **Unlock ADB again** (after reset) **+ Run `1CLICK_POST_ADB_SETUP`** (freezes Jio updates so you don't lose ADB)
+4. **Set SELinux to Permissive & Root with Magisk** (using `JFC-Group/Housekeeping-PoC`)
+5. **Install your own Home Launcher** (so you have a home screen when Jio's launcher is hidden)
+6. **Flash 2 Magisk Zips** (`MGM` GApps first, then **`jio-fixes.zip`** from this repo)
+7. **Run final ADB commands** (set default launcher, optional debloat)
+8. **Reboot & enjoy** (optionally update Google app & install Android TV Remote from Play Store)
+
+---
+
+## Step-by-Step Walkthrough
+
+### Step 1 — Unlock ADB on Your Stock Box
+Use **[krishnasen2401/jiostb](https://github.com/krishnasen2401/jiostb)**:
+- Follow its README to run the captive lab (`UNLOCK_ADB_WIFI.bat` / `UNLOCK_ADB_ETHERNET.bat` on Windows, or `mac_captive_lab.py` + `mock_acs_universal.py` on Mac/Linux).
+- Once done, accept the **"Allow USB debugging"** popup on your TV screen.
+- Test from your computer:
+  ```bash
+  adb connect YOUR_BOX_IP:5555
+  adb -s YOUR_BOX_IP:5555 shell echo ok   # should print: ok
+  ```
+
+---
+
+### Step 2 — Unlock Bootloader & Factory Reset
+Use **[JFC-Group/Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)**:
+1. Unlock the bootloader:
+   ```bash
+   ./unlock.sh unlock
+   ```
+2. Reboot to recovery and **Wipe data / factory reset** (plug in a USB keyboard to navigate the recovery menu):
+   ```bash
+   adb -s YOUR_BOX_IP:5555 reboot recovery
+   ```
+
+---
+
+### Step 3 — Unlock ADB Again & Freeze Jio Updates
+After the factory reset, ADB is turned off again:
+1. Run Step 1 again (`krishnasen2401/jiostb`) to re-enable ADB.
+2. Run **`1CLICK_POST_ADB_SETUP`** from `krishnasen2401/jiostb` (on Windows double-click `1CLICK_POST_ADB_SETUP.bat`; on Mac/Linux run `python3 post_adb_setup.py`).
+   - **Why this matters:** It freezes Jio's OTA updaters so Jio can never auto-update the box and take away ADB/root, and disables basic Jio ad/telemetry bloat.
+
+---
+
+### Step 4 — Set SELinux Permissive & Install Magisk (Root)
+Still using **[JFC-Group/Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)**:
+1. Set SELinux to Permissive and reboot:
+   ```bash
+   ./unlock.sh selinux
+   # wait for box to reboot, then check:
+   adb -s YOUR_BOX_IP:5555 shell getenforce   # should print: Permissive
+   ```
+2. Back up your box's stock `boot.img` using `pull_boot.sh` (note your active slot with `getprop ro.boot.slot_suffix`, e.g. `_a` or `_b`).
+   > **Warning:** Never flash a `boot.img` from another box or firmware. Always use your own box's `boot.img`.
+3. Install the **Magisk APK** on the box (`adb install Magisk.apk`) and a file manager (like Material Files) so Magisk can pick `boot_stock.img`.
+4. Open **Magisk → Install → Select and Patch a File** → pick your `boot_stock.img`.
+5. Flash the patched `magisk_patched-*.img` back to `/dev/block/by-name/boot<slot>` using `rootshell2.jar` (`dd`) as described in `Housekeeping-PoC`, then reboot.
+6. **Grant root to ADB Shell:** Open **Magisk → Superuser** → tap `+` → menu → enable **Show system apps** and **Show core apps** → find **`Shell`** (`com.android.shell`) and toggle it ON.
+   - Verify on your computer:
+     ```bash
+     adb -s YOUR_BOX_IP:5555 shell su -c id   # should print: uid=0(root)
+     ```
+
+---
+
+### Step 5 — Install a Home Launcher (Important!)
+`jio-fixes.zip` hides the stock Jio launcher. **Install your preferred Android TV launcher now** (e.g., Projectivy Launcher, FLauncher, CleanYourTV, etc.) before flashing `jio-fixes.zip`:
 ```bash
-adb connect YOUR_BOX_IP:5555
-adb -s YOUR_BOX_IP:5555 shell su -c id   # → uid=0(root)
+adb -s YOUR_BOX_IP:5555 install your-launcher.apk
 ```
 
 ---
 
-## Quick Fix (One Magisk Zip)
+### Step 6 — Flash the 2 Magisk Zips (GApps + `jio-fixes.zip`)
+1. **First, flash GApps (`MGM`):**
+   - Create/obtain a `MindTheGapps` (`MindTheGapps-11.0.0-arm-ATV`) Magisk module zip (via `MagiskGAppsMaker` — `MGM`).
+   - Flash it in **Magisk → Modules → Install from storage** (**do not reboot yet**).
+2. **Second, flash [`jio-fixes.zip`](https://github.com/shivamk11/jio-stb-jmsb200a-fixes/releases/latest) from this repo:**
+   - Download `jio-fixes.zip` from [**Releases**](https://github.com/shivamk11/jio-stb-jmsb200a-fixes/releases/latest).
+   - Flash it in **Magisk → Modules → Install from storage** (or via ADB):
+     ```bash
+     adb -s YOUR_BOX_IP:5555 push jio-fixes.zip /sdcard/
+     adb -s YOUR_BOX_IP:5555 shell su -c 'magisk --install-module /sdcard/jio-fixes.zip'
+     ```
+3. **Now reboot:**
+   ```bash
+   adb -s YOUR_BOX_IP:5555 reboot
+   ```
 
-Download **`jio-fixes.zip`** from [**Releases**](https://github.com/shivamk11/jio-stb-jmsb200a-fixes/releases/latest) and flash it in Magisk Manager (or via ADB):
-
-```bash
-adb push jio-fixes.zip /sdcard/
-adb shell su -c 'magisk --install-module /sdcard/jio-fixes.zip'
-adb reboot
-```
-
-**What `jio-fixes.zip` does automatically:**
-- Detects your firmware (`24.1.39` or `25.1.9`) in `customize.sh`, installs only the matching patched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (or skips them cleanly on other firmwares while keeping all universal fixes), deletes unused files, and clears `/data/system/package_cache/*`.
-- Applies provisioning flags (`user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`), voice settings (`voice_recognition_service`, `voice_interaction_service`, `assistant`), HDMI-CEC settings, captive portal bypass, Backdrop screensaver, and inactivity timer disables on every boot via `service.sh`.
-- Disables `com.android.app.jio.voiceassist`, `com.jiostb.inactivitytimer`, `com.google.android.tungsten.setupwraith`, and `com.droidlogic.mictoggle`; grants `RECORD_AUDIO` to Katniss; auto-enables `MicBridge` accessibility if installed; and ensures the critical Jio hardware packages stay enabled.
-- Automatically fixes an installed **`MGM` (`MindTheGapps`)** module if found at `/data/adb/modules/MGM` (moves `GoogleServicesFramework` to `/product/priv-app/`, merges its permissions XML, and extracts 32-bit `lib/arm/*.so` for GmsCore, Cast, Katniss, and Play Store).
-- Applies `DoubleTapHomeOverlay.apk`, `TvSettingsOverlay.apk`, `bootanimation.zip`, `sleep_wakeup_sound.mp3`, `Vendor_2717_Product_32b9.kl`, and `.replace` markers systemlessly.
-
-### What you still need outside `jio-fixes.zip`
-`jio-fixes.zip` handles all system patches, settings, and `MGM` layout fixes, **except** these items which you arrange yourself:
-1. **Unlocked bootloader + SELinux Permissive + Magisk root** (must already be done before flashing any Magisk zip).
-2. **A launcher** (e.g., Projectivy, FLauncher, CleanYourTV) — install it **before** rebooting, because `jio-fixes.zip` hides the stock `JioLauncher`.
-3. **GApps (`MindTheGapps` / `MGM` Magisk module)** — flash `MGM` **first**, then flash `jio-fixes.zip` (so `customize.sh` auto-fixes `MGM` for you).
-4. **Optional Play Store / GitHub APKs** (only if you want those features):
-   - **Android TV Remote Service** (`com.google.android.tv.remote.service`) — `services.jar` in `jio-fixes.zip` already enables the system binding for it; install/update the APK from Play Store for phone-app remote control.
-   - **MicBridge** (`dev.dedsec.micbridge`) — required on some setups for the physical remote mic button; once installed, `service.sh` auto-enables its Accessibility service on boot.
-   - **Katniss update** (`com.google.android.katniss`) — if you are on `24.1.39`, update Google app from Play Store so `KEYCODE_ASSIST` responds properly.
-
-### Optional: Full Debloat + Verification via ADB
-If you also want to disable the remaining ~40 optional Jio bloat packages (or verify everything post-reboot):
-
-```bash
-git clone https://github.com/shivamk11/jio-stb-jmsb200a-fixes
-cd jio-stb-jmsb200a-fixes
-
-# Edit the IP at the top of the scripts, then:
-chmod +x scripts/apply_all_fixes.sh scripts/verify_all.sh
-./scripts/apply_all_fixes.sh
-./scripts/verify_all.sh
-```
+#### What `jio-fixes.zip` does for you automatically
+- **Auto-fixes `MGM` (GApps):** Moves `GoogleServicesFramework` to `/product/priv-app/`, merges its permissions XML, and extracts the 32-bit `lib/arm/*.so` libraries needed so Play Services, Play Store, Google Cast, and Assistant don't crash.
+- **Patches system binaries (on `24.1.39` & `25.1.9`):** Installs firmware-matched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (fixes HDMI-CEC volume, TV remote control of the box, sideloading, BLE remote pairing, mic key routing, and Android TV Remote Service binding) and clears `package_cache`. On any other firmware, it skips those 3 binaries cleanly and still applies all universal fixes.
+- **Fixes core bugs on every boot (`service.sh`):**
+  - Fixes **Home button** (`user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`)
+  - Fixes **Mic / Voice button** (`voice_interaction_service`, `assistant`, and `voice_recognition_service` → Google Katniss + `RECORD_AUDIO` permission)
+  - Fixes **Settings → Google Assistant crash** (disables `com.android.app.jio.voiceassist`)
+  - Stops the **28-minute sleep popup** (disables `com.jiostb.inactivitytimer` + hides APK + sets timeout to `0`)
+  - Disables `SetupWraith` (prevents black screen after GApps) and `com.droidlogic.mictoggle`
+  - Turns on **HDMI-CEC**, disables captive portal popups, sets Google Backdrop screensaver, and keeps the 9 critical Jio hardware/Bluetooth remote packages enabled
+  - Replaces Jio's boot video with a clean boot animation and mutes the wake chime
 
 ---
 
-## Fix 1 — Home Key
+### Step 7 — Final Manual Commands (After Reboot)
+Once your box boots back up, run these quick commands from your computer (or ask an AI agent with ADB access to run them):
 
-**Symptom:** Home button on remote does nothing, or launches the Jio setup wizard.
-
-**Root cause:** `user_setup_complete` is `0` (for example, when initial Wi-Fi/FTI setup is skipped before debloating). Android's `PhoneWindowManager` intercepts `KEYCODE_HOME` and routes it to the setup activity instead of your default launcher. Apply this on all firmwares.
-
-```bash
-adb shell settings put secure user_setup_complete 1
-adb shell settings put global device_provisioned 1
-adb shell settings put secure tv_user_setup_complete 1
-```
-
-No reboot needed. Home key works immediately.
-
----
-
-## Fix 2 — Mic / Voice Key
-
-**Symptom:** Pressing the mic button does nothing. Google voice search doesn't activate.
-
-**Root cause:** Two compounding issues:
-
-1. `voice_recognition_service` points at `com.android.app.jio.voiceassist` (a disabled Jio app). This is the STT engine setting — different from `voice_interaction_service`. **Every existing guide only sets the interaction service and misses this one.**
-2. The Jio remote sends the mic button on a hardware keycode that must be mapped to `VOICE_ASSIST` in the kernel's keylayout file for the device (`Vendor_2717_Product_32b9.kl`). The Magisk module includes this keylayout.
-
-```bash
-# Assistant UI
-adb shell settings put secure voice_interaction_service \
-  com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService
-
-adb shell settings put secure assistant \
-  com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService
-
-# STT engine — note the different class path
-adb shell settings put secure voice_recognition_service \
-  com.google.android.katniss/com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService
-```
-
-These settings can be reset by a Jio OTA. The Magisk module's `service.sh` re-applies them on every boot.
+1. **Set your installed launcher as the default Home screen:**
+   ```bash
+   # Replace with your launcher's package/activity (example: Projectivy or CleanYourTV)
+   adb -s YOUR_BOX_IP:5555 shell cmd package set-home-activity com.your.launcher/.MainActivity
+   ```
+2. **(Optional) Disable remaining Jio media/telemetry bloat & verify everything:**
+   ```bash
+   git clone https://github.com/shivamk11/jio-stb-jmsb200a-fixes
+   cd jio-stb-jmsb200a-fixes
+   # Edit BOX_IP at the top of scripts/apply_all_fixes.sh and scripts/verify_all.sh
+   chmod +x scripts/apply_all_fixes.sh scripts/verify_all.sh
+   ./scripts/apply_all_fixes.sh
+   ./scripts/verify_all.sh
+   ```
+   *(If you already ran `1CLICK_POST_ADB_SETUP` in Step 3, you can just run `./scripts/verify_all.sh` to confirm all checks pass.)*
 
 ---
 
-## Fix 3 — Google Assistant Settings Crash
-
-**Symptom:** Settings → Device Preferences → Google Assistant hangs or crashes the Settings app entirely.
-
-**Root cause:** `com.android.app.jio.voiceassist` registers itself as a `VoiceInteractionService` and intercepts the Settings navigation. When Settings tries to open its UI and gets no response (the app is broken), the Settings activity deadlocks and the system kills it.
-
-```bash
-adb shell pm disable-user --user 0 com.android.app.jio.voiceassist
-adb shell am force-stop com.android.app.jio.voiceassist
-```
+### Step 8 — Optional Play Store / Community Extras
+Everything core now works. If you want these extras:
+- **Update Google App (`Katniss`)** from Play Store (especially on `24.1.39`, where the bundled v4.9.0 is old and ignores the mic key until updated).
+- **Android TV Remote Service** (`com.google.android.tv.remote.service`): install/update from Play Store if you want to control the box from the Google TV app on your phone (`jio-fixes.zip` already enables the system binding for it).
+- **MicBridge** (`dev.dedsec.micbridge`): if your remote's mic button still needs key interception in third-party apps, install MicBridge — `jio-fixes.zip` automatically enables its Accessibility service on boot.
+- **Gboard**: install from Play Store and set as default keyboard (`ime enable` / `ime set`) if you don't want Jio's keyboard.
 
 ---
 
-## Fix 4 — Inactivity Sleep Overlay
+## Troubleshooting & Reference Docs
 
-**Symptom:** After ~28 minutes of no key press, a fullscreen overlay appears saying the box will sleep, then the box sleeps.
-
-**Root cause:** `com.jiostb.inactivitytimer` is a system priv-app. It reads `jio_inactivity_config` from global settings and sleeps the box when idle. Apply all three layers regardless of firmware (if the APK is absent on your build, `.replace` is simply a no-op).
-
-```bash
-# Disable via app's own config (immediate effect)
-adb shell settings put global jio_inactivity_config \
-  '{"inactivity_status_modified_time":1420050614948,"inactivity_status":false,"inactivity_window_timeout":0}'
-adb shell settings put global jio_inactivity_dismiss 1
-
-# Prevent restart on boot
-adb shell pm disable-user --user 0 com.jiostb.inactivitytimer
-```
-
-The Magisk module's `.replace` file hides the system APK entirely — the most permanent fix, taking effect after reboot.
-
----
-
-## Fix 5 — Safe Debloat (What to Keep vs Disable)
-
-> [!CAUTION]
-> These 9 packages look like Jio bloat but **must stay enabled**. Disabling them kills the Bluetooth remote, UI overlays, and settings.
-
-| Package | Why keep it |
+| Doc | What's inside |
 |---|---|
-| `com.jio.remote.btserver` | Bluetooth remote RFCOMM server — disabling this kills the remote |
-| `com.jio.sdk` | Shared SDK used by hardware abstraction components |
-| `com.jio.doubletaphome.overlay` | Home button behavior overlay |
-| `com.jio.overlay.common` | Common UI overlays |
-| `com.jio.stb.bluetooth.profile.overlay` | BT profile overlay |
-| `com.jio.stb.rcuupdate` | Remote firmware updater |
-| `com.jio.stb.settings.provider.overlay` | Settings ContentProvider overlay |
-| `com.jio.tvsettings.overlay` | TV settings overlay |
-| `com.rjil.jiostbsetting` | STB settings provider |
-
-If you accidentally disabled any of these: `adb shell pm enable <package>`
-
-For the full categorized list, see [docs/package_allowlist.md](docs/package_allowlist.md).
+| [docs/root_causes.md](docs/root_causes.md) | Deep technical explanation of why Home, Mic, Assistant Settings, and the sleep overlay broke |
+| [docs/package_allowlist.md](docs/package_allowlist.md) | Which 9 Jio packages **must never be disabled** (or your remote breaks) vs ~40 safe to disable |
+| [docs/smali_patches.md](docs/smali_patches.md) | All 17 Smali edits in `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (if you're on a firmware other than `24.1.39` / `25.1.9`) |
+| [docs/firmware_differences.md](docs/firmware_differences.md) | Side-by-side comparison of `24.1.39` vs `25.1.9` |
 
 ---
 
-## Magisk Module
-
-The module handles everything that `adb shell settings` alone cannot — framework patches, persistent system properties, keylayout files, and system APK replacements. It is **required** for a fully working box, not optional.
-
-### What it contains
-
-Included directly in `magisk-module/`:
-```
-magisk-module/
-├── module.prop
-├── service.sh                              # Voice assistant fix (runs every boot)
-├── post-fs-data.sh                         # Boot animation fix (runs before data mount)
-├── system.prop                             # HDMI-CEC + boot video system properties
-└── system/
-    ├── media/
-    │   ├── bootanimation.zip               # Clean 4-dot boot animation (no Jio video)
-    │   └── sleep_wakeup_sound.mp3          # 0-byte file to mute Jio sleep/wake chime
-    ├── priv-app/
-    │   ├── JioLauncher/.replace            # Hides stock Jio launcher
-    │   └── JioSTBInactivityTimer/.replace  # Hides inactivity timer APK
-    ├── product/overlay/
-    │   ├── DoubleTapHomeOverlay.apk        # Double-tap Home opens Recent Apps
-    │   └── TvSettingsOverlay.apk           # Exposes HDR Policy in Display & Sound
-    └── usr/keylayout/
-        └── Vendor_2717_Product_32b9.kl     # Keylayout (incl. Xiaomi RC hotkeys & VOICE_ASSIST)
-```
-
-Firmware-specific patched binaries (build from your own box's stock files — see [docs/smali_patches.md](docs/smali_patches.md)):
-```
-magisk-module/system/
-├── framework/services.jar                  # 10 Smali edits (HDMI-CEC, remote keys, signature bypass)
-├── priv-app/PackageInstaller/
-│   ├── .replace
-│   └── PackageInstaller.apk                # 1 Smali edit (enable sideloading)
-└── system_ext/priv-app/DroidTvSettings/
-    ├── .replace
-    └── DroidTvSettings.apk                 # 6 edits (CEC volume toggle + BLE remote pairing)
-```
-
-### Component breakdown
-
-**`service.sh` — Voice assistant persistence**
-Runs after every boot once `sys.boot_completed=1`. Re-applies all three voice service settings (`voice_interaction_service`, `assistant`, `voice_recognition_service`) so a Jio OTA or system restore cannot silently break the mic key again.
-
-**`post-fs-data.sh` — Boot animation**
-Runs before the data partition is mounted. Disables Jio's proprietary boot video (`persist.vendor.media.bootvideo=0`, `persist.sys.bootvideo=0`) and restarts `bootanim` so `bootanimation.zip` plays instead.
-
-**`system.prop` — HDMI-CEC + boot video**
-Sets system properties at boot:
-- `persist.jio.hdmi.cec.enable=true` — enables HDMI-CEC
-- `persist.vendor.media.bootvideo=0` / `persist.sys.bootvideo=0` — disables Jio boot video
-
-**`services.jar` — HDMI-CEC, Remote Keys & Signature Bypass (10 Smali edits)**
-Pull your own box's `/system/framework/services.jar` and apply the 10 Smali edits in [docs/smali_patches.md](docs/smali_patches.md):
-- **HDMI-CEC:** Enables PCM volume passthrough to TV, falls back to local 0–100 slider when CEC volume is off, removes the *"set up universal remote"* toast, and restores AOSP `handleUserControlPressed` so your TV remote controls the STB.
-- **Remote & Voice:** Stops Jio from hijacking `KEYCODE_VOICE_ASSIST`, stops `GlobalKeyManager` from swallowing hotkeys for the uninstalled Jio launcher, and adds Google TV's `com.google.android.tv.remote.service` to `TvRemoteProviderWatcher`.
-- **Signature bypass:** Allows patched `DroidTvSettings.apk` to keep `android.uid.system`.
-
-**`PackageInstaller.apk` — Sideloading Fix (1 Smali edit)**
-Stock Jio firmware sets `mSuppressAppInstall = 1` to block sideloaded APKs. Changing it to `0` restores native APK installation.
-
-**`DroidTvSettings.apk` — CEC Volume Toggle & BLE Remote Pairing (6 edits)**
-Adds the **CEC volume control** switch in `hdmicec.xml` / `HdmiCecFragment` and fixes `BluetoothScanner` / `BluetoothDevicePairer` / `InputDeviceCriteria` so third-party BLE HID remotes can pair in **Add accessory**.
-
-**Overlays & Keylayout**
-- `DoubleTapHomeOverlay.apk` — sets `config_doubleTapOnHomeBehavior=1` (double-tap Home opens Recent Apps).
-- `TvSettingsOverlay.apk` — exposes HDR Policy in Display & Sound.
-- `Vendor_2717_Product_32b9.kl` — `Generic.kl` with `BUTTON_1`/`BUTTON_2` for Xiaomi Mi Box S RC hotkeys and `VOICE_ASSIST` mappings.
-
-**`.replace` files — System APK hiding**
-Empty files that tell Magisk's overlayfs to hide `JioLauncher` and `JioSTBInactivityTimer` without modifying the read-only system partition.
-
-> [!IMPORTANT]
-> `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` differ between firmware `24.1.39` and `25.1.9` and are **not** included as prebuilt binaries in this repo. Follow [docs/smali_patches.md](docs/smali_patches.md) to patch your own firmware's files, and see [docs/firmware_differences.md](docs/firmware_differences.md) for what differs across firmwares.
-
-### Installing the module
-
-> [!NOTE]
-> `apply_all_fixes.sh` sets up `service.sh`, the `.replace` files, and `module.prop` directly via ADB. For the binary components (`services.jar`, `PackageInstaller.apk`, `DroidTvSettings.apk`, overlay APKs, keylayout), install the full module zip via Magisk Manager.
-
-```bash
-# Package the module
-cd magisk-module
-zip -r ../jio-fixes.zip .
-
-# Push and install
-adb push ../jio-fixes.zip /sdcard/
-adb shell su -c 'magisk --install-module /sdcard/jio-fixes.zip'
-adb reboot
-```
-
-Or install through Magisk Manager UI: Local install → select `jio-fixes.zip`.
-
----
-
-## Verify Everything
-
-```bash
-chmod +x scripts/verify_all.sh
-./scripts/verify_all.sh
-```
-
-Expected output: all checks passed.
-
----
-
-## Files
-
-```
-├── scripts/
-│   ├── apply_all_fixes.sh      # ADB settings fixes + basic Magisk module scaffold
-│   └── verify_all.sh           # Post-reboot verification
-├── magisk-module/              # Universal Magisk module assets (overlays, scripts, keylayout, bootanim)
-└── docs/
-    ├── root_causes.md          # Technical explanation of each issue
-    ├── package_allowlist.md    # Full Jio package list — keep vs disable
-    ├── smali_patches.md        # Exact Smali edits for services.jar, PackageInstaller, DroidTvSettings + MGM
-    └── firmware_differences.md # What differs between 24.1.39 and 25.1.9 vs what is universal
-```
-
----
-
-## Why Does This Happen?
-
-Short answer: when initial provisioning is skipped (`user_setup_complete=0`), `voice_recognition_service` points at a Jio app, the Jio inactivity timer triggers sleep overlays, and stock `services.jar`/`PackageInstaller`/`DroidTvSettings` restrict sideloading, HDMI-CEC, and BLE remotes. Apply all fixes regardless of firmware — only `boot.img` and the three patched system binaries need to be built from your own firmware's files. See [docs/root_causes.md](docs/root_causes.md) and [docs/firmware_differences.md](docs/firmware_differences.md) for details.
+## Credits
+- **[krishnasen2401/jiostb](https://github.com/krishnasen2401/jiostb)** — ADB unlocker & `1CLICK_POST_ADB_SETUP`
+- **[JFC-Group/Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)** — Bootloader unlock, SELinux permissive, and `boot.img` root tools
