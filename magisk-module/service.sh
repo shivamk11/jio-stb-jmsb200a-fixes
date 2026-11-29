@@ -4,7 +4,7 @@
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done
 sleep 3
 
-# 1. Provisioning flags (Home key fix)
+# 1. Provisioning flags (Home key & SetupWraith fix)
 settings put secure user_setup_complete 1
 settings put global device_provisioned 1
 settings put secure tv_user_setup_complete 1
@@ -17,15 +17,42 @@ settings put secure assistant \
 settings put secure voice_recognition_service \
   com.google.android.katniss/com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService
 
-# 3. Inactivity timer disable via settings
+pm grant com.google.android.katniss android.permission.RECORD_AUDIO 2>/dev/null || true
+
+# 3. HDMI-CEC, Captive Portal & Backdrop Screensaver
+settings put global hdmi_control_enabled 1
+settings put global hdmi_control_auto_device_off_enabled 1
+settings put global hdmi_cec_volume_control_enabled 1
+settings put global captive_portal_mode 0
+settings put global captive_portal_detection_enabled 0
+settings put secure screensaver_components com.google.android.backdrop/com.google.android.backdrop.Backdrop
+settings put secure screensaver_enabled 1
+
+# 4. Inactivity timer disable via settings
 settings put global jio_inactivity_config \
   '{"inactivity_status_modified_time":1420050614948,"inactivity_status":false,"inactivity_window_timeout":0}'
 settings put global jio_inactivity_dismiss 1
 
-# 4. Package state enforcement (only toggle if needed)
+# 5. Enable MicBridge accessibility service if installed
+if pm list packages dev.dedsec.micbridge 2>/dev/null | grep -q "^package:dev.dedsec.micbridge$"; then
+  CUR=$(settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')
+  case "$CUR" in
+    *dev.dedsec.micbridge*) ;;
+    ""|null) settings put secure enabled_accessibility_services "dev.dedsec.micbridge/.MicA11yService" ;;
+    *) settings put secure enabled_accessibility_services "$CUR:dev.dedsec.micbridge/.MicA11yService" ;;
+  esac
+  settings put secure accessibility_enabled 1
+fi
+
+# 6. Package state enforcement (only toggle if needed)
 DISABLED=$(pm list packages -d 2>/dev/null)
 
-for pkg in com.android.app.jio.voiceassist com.jiostb.inactivitytimer; do
+for pkg in \
+  com.android.app.jio.voiceassist \
+  com.jiostb.inactivitytimer \
+  com.google.android.tungsten.setupwraith \
+  com.droidlogic.mictoggle
+do
   if ! echo "$DISABLED" | grep -q "^package:${pkg}$"; then
     pm disable-user --user 0 "$pkg" 2>/dev/null || true
     am force-stop "$pkg" 2>/dev/null || true
@@ -41,7 +68,9 @@ for pkg in \
   com.jio.stb.rcuupdate \
   com.jio.stb.settings.provider.overlay \
   com.jio.tvsettings.overlay \
-  com.rjil.jiostbsetting
+  com.rjil.jiostbsetting \
+  com.jio.stb.jioservice \
+  com.iwedia.bluetoothconnectionservice
 do
   if echo "$DISABLED" | grep -q "^package:${pkg}$"; then
     pm enable "$pkg" 2>/dev/null || true
