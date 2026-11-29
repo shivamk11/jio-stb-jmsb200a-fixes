@@ -47,13 +47,14 @@ adb reboot
 - Detects your firmware (`24.1.39` or `25.1.9`) in `customize.sh`, installs only the matching patched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (or skips them cleanly on other firmwares while keeping all universal fixes), deletes unused files, and clears `/data/system/package_cache/*`.
 - Applies provisioning flags (`user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`), voice settings (`voice_recognition_service`, `voice_interaction_service`, `assistant`), HDMI-CEC settings, captive portal bypass, Backdrop screensaver, and inactivity timer disables on every boot via `service.sh`.
 - Disables `com.android.app.jio.voiceassist`, `com.jiostb.inactivitytimer`, `com.google.android.tungsten.setupwraith`, and `com.droidlogic.mictoggle`; grants `RECORD_AUDIO` to Katniss; auto-enables `MicBridge` accessibility if installed; and ensures the critical Jio hardware packages stay enabled.
+- Automatically fixes an installed **`MGM` (`MindTheGapps`)** module if found at `/data/adb/modules/MGM` (moves `GoogleServicesFramework` to `/product/priv-app/`, merges its permissions XML, and extracts 32-bit `lib/arm/*.so` for GmsCore, Cast, Katniss, and Play Store).
 - Applies `DoubleTapHomeOverlay.apk`, `TvSettingsOverlay.apk`, `bootanimation.zip`, `sleep_wakeup_sound.mp3`, `Vendor_2717_Product_32b9.kl`, and `.replace` markers systemlessly.
 
 ### What you still need outside `jio-fixes.zip`
-`jio-fixes.zip` handles all system patches and settings, **except** these items which you arrange yourself:
-1. **Unlocked bootloader + SELinux Permissive + Magisk root** (must already be done before flashing any Magisk module).
+`jio-fixes.zip` handles all system patches, settings, and `MGM` layout fixes, **except** these items which you arrange yourself:
+1. **Unlocked bootloader + SELinux Permissive + Magisk root** (must already be done before flashing any Magisk zip).
 2. **A launcher** (e.g., Projectivy, FLauncher, CleanYourTV) — install it **before** rebooting, because `jio-fixes.zip` hides the stock `JioLauncher`.
-3. **GApps (`MindTheGapps` / `MGM` Magisk module)** — plus the `MGM` 32-bit `lib/arm/` and GSF `/product/priv-app/` fixes documented in [docs/smali_patches.md](docs/smali_patches.md#4-mindthegapps-mgm-module-fixes) (without those, GMS/Cast/Play Store/Katniss crash).
+3. **GApps (`MindTheGapps` / `MGM` Magisk module)** — flash `MGM` **first**, then flash `jio-fixes.zip` (so `customize.sh` auto-fixes `MGM` for you).
 4. **Optional Play Store / GitHub APKs** (only if you want those features):
    - **Android TV Remote Service** (`com.google.android.tv.remote.service`) — `services.jar` in `jio-fixes.zip` already enables the system binding for it; install/update the APK from Play Store for phone-app remote control.
    - **MicBridge** (`dev.dedsec.micbridge`) — required on some setups for the physical remote mic button; once installed, `service.sh` auto-enables its Accessibility service on boot.
