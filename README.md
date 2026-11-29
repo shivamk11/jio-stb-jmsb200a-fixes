@@ -44,7 +44,7 @@ adb reboot
 ```
 
 **What `jio-fixes.zip` does automatically:**
-- Detects your firmware (`24.1.39` or `25.1.9`) in `customize.sh`, installs only the matching patched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk`, deletes unused files, and clears `/data/system/package_cache/*`.
+- Detects your firmware (`24.1.39` or `25.1.9`) in `customize.sh`, installs only the matching patched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (or skips them cleanly on other firmwares while keeping all universal fixes), deletes unused files, and clears `/data/system/package_cache/*`.
 - Applies provisioning flags (`user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`), voice settings (`voice_recognition_service`, `voice_interaction_service`, `assistant`), HDMI-CEC settings, captive portal bypass, Backdrop screensaver, and inactivity timer disables on every boot via `service.sh`.
 - Disables `com.android.app.jio.voiceassist`, `com.jiostb.inactivitytimer`, `com.google.android.tungsten.setupwraith`, and `com.droidlogic.mictoggle`; grants `RECORD_AUDIO` to Katniss; auto-enables `MicBridge` accessibility if installed; and ensures the critical Jio hardware packages stay enabled.
 - Applies `DoubleTapHomeOverlay.apk`, `TvSettingsOverlay.apk`, `bootanimation.zip`, `sleep_wakeup_sound.mp3`, `Vendor_2717_Product_32b9.kl`, and `.replace` markers systemlessly.

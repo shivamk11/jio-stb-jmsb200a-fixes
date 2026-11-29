@@ -1,21 +1,18 @@
 #!/system/bin/sh
 # customize.sh — Runs during Magisk module installation
-# Selects the right patched binaries for the installed firmware (24.1.39 or 25.1.9)
-# and removes unused firmware files so no extra files remain on the device.
+# Installs matching pre-patched system binaries for 24.1.39 / 25.1.9 if present,
+# or falls back cleanly to universal fixes on other firmwares without aborting.
 
 BUILD_ID=$(getprop ro.build.display.id)
 ui_print "- Detected firmware: $BUILD_ID"
 
+FW=""
 case "$BUILD_ID" in
   *24.1.39*) FW="24.1.39" ;;
   *25.1.9*)  FW="25.1.9" ;;
-  *)
-    rm -rf "$MODPATH/fw_patches"
-    abort "! Unsupported firmware ($BUILD_ID). Only 24.1.39 and 25.1.9 are supported."
-    ;;
 esac
 
-if [ -d "$MODPATH/fw_patches/$FW" ]; then
+if [ -n "$FW" ] && [ -d "$MODPATH/fw_patches/$FW" ]; then
   ui_print "- Installing patched binaries for $FW..."
   mkdir -p "$MODPATH/system/framework" \
            "$MODPATH/system/priv-app/PackageInstaller" \
@@ -28,7 +25,10 @@ if [ -d "$MODPATH/fw_patches/$FW" ]; then
   cp -f "$MODPATH/fw_patches/$FW/DroidTvSettings.apk" \
         "$MODPATH/system/system_ext/priv-app/DroidTvSettings/DroidTvSettings.apk" || abort "! Failed to copy DroidTvSettings.apk"
 else
-  ui_print "- No fw_patches/$FW bundled; using existing system binaries."
+  ui_print "- No pre-patched system binaries for $BUILD_ID; installing universal fixes only."
+  ui_print "- (Optional) Patch your own services.jar/PackageInstaller/DroidTvSettings per docs/smali_patches.md."
+  rm -rf "$MODPATH/system/priv-app/PackageInstaller" \
+         "$MODPATH/system/system_ext/priv-app/DroidTvSettings"
 fi
 
 # Remove unused firmware binaries so zero extra files remain
