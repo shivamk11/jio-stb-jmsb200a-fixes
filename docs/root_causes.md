@@ -76,3 +76,14 @@ Several Jio packages look like UI bloat but sit in the hardware/driver layer:
 - **`com.rjil.jiostbsetting`** — STB settings ContentProvider. Other settings components query it; disabling it cascades.
 
 If you disabled any of these, `pm enable <package>` restores them immediately without a reboot.
+
+---
+
+## 6. Why Dolby Vision Is Not Enabled (Hardware Efuse + Boot-Order Limit)
+
+Even though the JMSB200A uses the Amlogic `sc2_s905x4_ah212` SoC and `aml_media.ko` includes `amdolby_vision` hooks (`register_dv_functions`) and `dolby_vision_efuse_bypass`, hardware Dolby Vision output cannot be enabled on this board:
+
+1. **Silicon efuse (`reg_value = 0x118`, `dv capability = 6`):** Loading `dovi.ko` from a licensed `sc2` Android 11 device (`xiaomi/jaws`) with `dolby_vision_efuse_bypass=Y`, registering the 6 `OMX.amlogic.dolby-vision.*` decoders in `/vendor/etc/media_codecs.xml`, and patching `hwcomposer.amlogic.so` to advertise `DolbyVision1=1` (`mSupportedHdrTypes=[1, 2, 3]`) successfully triggers `LLDV` (`LL_YCbCr_422_12BIT`, `dv_type=2`) — the TV displays the Dolby Vision logo, audio plays, and `dovi.ko` parses every RPU frame (`meta(224), comp(1800)`), **but the video output is black** (even with `debug_bypass_vpp_pq=1`). This indicates the hardware Dolby Vision compositor block on this SoC variant is gated in silicon.
+2. **Boot-order / `dm-verity` constraint:** `hwcomposer` starts at ~8.3s into boot before Magisk mounts `/vendor` overlays or runs `post-fs-data.sh` (~10.2s), and `vendor-verity` / `odm-verity` are enforcing (`ro.boot.veritymode=enforcing`).
+
+For Dolby Vision files (Profile 5/8) on this box, use a player with GPU/shader-based dynamic tone mapping to HDR10 (such as Kodi 21+ with `libplacebo`).

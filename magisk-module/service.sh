@@ -4,10 +4,11 @@
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done
 sleep 3
 
-# 1. Provisioning flags (Home key & SetupWraith fix)
+# 1. Provisioning flags & Developer Options (Home key, SetupWraith & Settings fix)
 settings put secure user_setup_complete 1
 settings put global device_provisioned 1
 settings put secure tv_user_setup_complete 1
+settings put global development_settings_enabled 1
 
 # 2. Voice services (Mic/Voice key fix)
 settings put secure voice_interaction_service \
