@@ -130,3 +130,33 @@ EOF
   chmod 0660 /data/user/0/com.jio.universalsetup/shared_prefs/irlearn.xml
   chcon -R u:object_r:system_app_data_file:s0 /data/user/0/com.jio.universalsetup 2>/dev/null || true
 fi
+
+# 10. PlayIntegrityFix: enforce spoofProvider=1 & spoofVendingFinger=1, and auto-refresh Canary prop if >21 days old
+PIF_DIR="/data/adb/modules/playintegrityfix"
+if [ -d "$PIF_DIR" ] && [ ! -f "$PIF_DIR/disable" ]; then
+  if [ -f "$PIF_DIR/custom.pif.prop" ]; then
+    sed -i 's/^spoofProvider=0/spoofProvider=1/; s/^spoofVendingFinger=0/spoofVendingFinger=1/' "$PIF_DIR/custom.pif.prop" 2>/dev/null || true
+  fi
+  if [ -x "$PIF_DIR/autopif4.sh" ] || [ -f "$PIF_DIR/autopif4.sh" ]; then
+    NEED_REFRESH=0
+    if [ ! -f "$PIF_DIR/custom.pif.prop" ]; then
+      NEED_REFRESH=1
+    elif [ -n "$(find "$PIF_DIR/custom.pif.prop" -mtime +21 2>/dev/null)" ]; then
+      NEED_REFRESH=1
+    fi
+    if [ "$NEED_REFRESH" = "1" ]; then
+      (
+        # Wait briefly for network before refreshing
+        TRIES=0
+        while [ "$TRIES" -lt 12 ]; do
+          ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && break
+          sleep 5
+          TRIES=$((TRIES + 1))
+        done
+        sh "$PIF_DIR/autopif4.sh" >/dev/null 2>&1 && \
+          sed -i 's/^spoofProvider=0/spoofProvider=1/; s/^spoofVendingFinger=0/spoofVendingFinger=1/' "$PIF_DIR/custom.pif.prop" 2>/dev/null && \
+          sh "$PIF_DIR/killpi.sh" >/dev/null 2>&1 || true
+      ) &
+    fi
+  fi
+fi

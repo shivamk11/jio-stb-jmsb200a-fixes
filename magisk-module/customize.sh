@@ -87,11 +87,14 @@ if [ -d /data/adb/modules/jio-fw-patches ]; then
   ui_print "- Removed legacy jio-fw-patches module (unified into jio-fixes)"
 fi
 
-# Ensure Zygisk is enabled when PlayIntegrityFix is installed
+# Ensure Zygisk is enabled and PIF flags are set when PlayIntegrityFix is installed
 if [ -d /data/adb/modules/playintegrityfix ] || [ -d /data/adb/modules_update/playintegrityfix ]; then
   if command -v magisk >/dev/null 2>&1; then
     magisk --sqlite "INSERT OR REPLACE INTO settings (key, value) VALUES ('zygisk', 1);" 2>/dev/null || true
     ui_print "- Ensured Zygisk=1 for PlayIntegrityFix"
+  fi
+  if [ -f /data/adb/modules/playintegrityfix/custom.pif.prop ]; then
+    sed -i 's/^spoofProvider=0/spoofProvider=1/; s/^spoofVendingFinger=0/spoofVendingFinger=1/' /data/adb/modules/playintegrityfix/custom.pif.prop 2>/dev/null || true
   fi
 fi
 
