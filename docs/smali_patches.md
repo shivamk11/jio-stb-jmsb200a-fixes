@@ -53,9 +53,9 @@ Fixes HDMI-CEC volume passthrough, TV-remote-to-STB control, Jio remote mic hija
 
 ---
 
-## 3. `DroidTvSettings.apk` (6 edits)
+## 3. `DroidTvSettings.apk` (7 edits)
 
-Adds the **CEC volume control** toggle and fixes Bluetooth LE accessory/remote pairing.
+Adds the **CEC volume control** toggle, fixes Bluetooth LE accessory/remote pairing, and ensures `android.settings.SETTINGS` opens Android TV Settings instead of Jio Settings.
 
 1. **`res/xml/hdmicec.xml`**:
    - Add `SwitchPreference` `key_cec_volume_control` (**CEC volume control**).
@@ -69,6 +69,8 @@ Adds the **CEC volume control** toggle and fixes Bluetooth LE accessory/remote p
    - Fall back to `BluetoothInputDeviceConnector` (`:cond_0`) when `BluetoothClass` is `null` or not `0x400`/`0x500` so third-party BLE HID remotes can pair.
 6. **`com/android/tv/settings/util/bluetooth/BluetoothDeviceCriteria.smali` → `isMatchingDevice(...)`**:
    - Allow `BluetoothClass == null`, `0`, or `0x1f00` (`UNCATEGORIZED`) so BLE devices aren't filtered out before appearing in **Add accessory**.
+7. **`AndroidManifest.xml` (`com.android.tv.settings.MainSettings`)**:
+   - Add `android:priority="1000"` to the `<intent-filter>` containing `android.settings.SETTINGS` so `android.settings.SETTINGS` resolves to Android TV Settings instead of Jio Settings (`com.rjil.jiostbsetting.MainActivity`, which declares `priority="999"`).
 
 ---
 

@@ -114,7 +114,8 @@ adb -s YOUR_BOX_IP:5555 install your-launcher.apk
 
 #### What `jio-fixes.zip` does for you automatically
 - **Auto-fixes `MGM` (GApps):** Moves `GoogleServicesFramework` to `/product/priv-app/`, merges its permissions XML, and extracts the 32-bit `lib/arm/*.so` libraries needed so Play Services, Play Store, Google Cast, and Assistant don't crash.
-- **Patches system binaries (on `24.1.39` & `25.1.9`):** Installs firmware-matched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (fixes HDMI-CEC volume, TV remote control of the box, sideloading, BLE remote pairing, mic key routing, and Android TV Remote Service binding) and clears `package_cache`. On any other firmware, it skips those 3 binaries cleanly and still applies all universal fixes.
+- **Patches system binaries (all-in-one for `24.1.39` & `25.1.9`):** Bundles and installs firmware-matched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (fixes HDMI-CEC volume, TV remote control of the box, sideloading, BLE remote pairing, mic key routing, `android.settings.SETTINGS` priority over Jio Settings, and Android TV Remote Service binding) and clears `package_cache`. On any other firmware, it skips those 3 binaries cleanly and still applies all universal fixes.
+- **Hardens OTA & TR-069 Lock:** Hides `TR069`, `JioHttpUpdate`, `JioUsbUpdate`, `JioBackgroundScheduler`, and Jio bloat/ad APKs via Magisk `.replace`, sinkholes Jio OTA/TR-069 domains in `/etc/hosts`, and sets `ota_disable_automatic_update=1`, `jio_software_update_download=0`, and `adb_allowed_connection_time=0` on boot.
 - **Fixes core bugs on every boot (`service.sh`):**
   - Fixes **Home button** (`user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`)
   - Fixes **Mic / Voice button** (`voice_interaction_service`, `assistant`, and `voice_recognition_service` → Google Katniss + `RECORD_AUDIO` permission)

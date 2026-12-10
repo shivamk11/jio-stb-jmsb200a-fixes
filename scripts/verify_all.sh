@@ -136,6 +136,25 @@ for dir in TR069 JioHttpUpdate JioUsbUpdate JioBackgroundScheduler; do
 done
 
 echo ""
+echo "--- All-in-one Firmware Patches ---"
+for fwfile in \
+  "system/framework/services.jar" \
+  "system/priv-app/PackageInstaller/PackageInstaller.apk" \
+  "system/system_ext/priv-app/DroidTvSettings/DroidTvSettings.apk"
+do
+  HAS_FW=$($BOX shell su -c "test -f /data/adb/modules/jio-fixes/$fwfile && echo found" 2>/dev/null || true)
+  if [ "$HAS_FW" = "found" ]; then
+    echo "  ✅ jio-fixes/$fwfile installed"
+    ((PASS++))
+  else
+    echo "  ❌ jio-fixes/$fwfile not found"
+    ((FAIL++))
+  fi
+done
+check "android.settings.SETTINGS → Android TV Settings" "$BOX shell cmd package resolve-activity -a android.settings.SETTINGS | grep packageName=" "com.android.tv.settings"
+check "DroidTvSettings uid=1000" "$BOX shell dumpsys package com.android.tv.settings | grep -m1 userId=" "userId=1000"
+
+echo ""
 echo "======================================================================"
 echo " Results: ${PASS} passed, ${FAIL} failed"
 if [ "$FAIL" -eq 0 ]; then

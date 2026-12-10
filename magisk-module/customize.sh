@@ -81,6 +81,20 @@ for MGM_DIR in /data/adb/modules/MGM /data/adb/modules_update/MGM; do
   fi
 done
 
+# Remove legacy split jio-fw-patches module if present (now unified in jio-fixes)
+if [ -d /data/adb/modules/jio-fw-patches ]; then
+  rm -rf /data/adb/modules/jio-fw-patches
+  ui_print "- Removed legacy jio-fw-patches module (unified into jio-fixes)"
+fi
+
+# Ensure Zygisk is enabled when PlayIntegrityFix is installed
+if [ -d /data/adb/modules/playintegrityfix ] || [ -d /data/adb/modules_update/playintegrityfix ]; then
+  if command -v magisk >/dev/null 2>&1; then
+    magisk --sqlite "INSERT OR REPLACE INTO settings (key, value) VALUES ('zygisk', 1);" 2>/dev/null || true
+    ui_print "- Ensured Zygisk=1 for PlayIntegrityFix"
+  fi
+fi
+
 # Clear package cache so Android re-scans patched system APKs
 ui_print "- Clearing package_cache..."
 rm -rf /data/system/package_cache/*
