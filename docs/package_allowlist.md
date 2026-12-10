@@ -48,7 +48,7 @@ Use `adb shell pm disable-user --user 0 <package>` for all of these.
 |---|---|
 | `com.jiostb.inactivitytimer` | **The 28-min sleep overlay. Disable this.** |
 | `com.jiostb.fti` | First-time-install / setup wizard (safe to disable after setup) |
-| `com.jio.universalsetup` | Setup wizard component |
+| `com.jio.universalsetup` | **Universal Remote Setup UI** on newer firmware / non-OMNI remotes (keep enabled if you use Universal Remote in JioSettings) |
 | `com.jio.screensaver` | Jio screensaver |
 | `com.jio.appoptimizer` | Jio app optimizer |
 | `com.jio.backgroundscheduler` | Jio background scheduler |
@@ -71,7 +71,7 @@ Use `adb shell pm disable-user --user 0 <package>` for all of these.
 | `com.rjl.mobileremote.receiver` | Mobile remote receiver |
 | `com.aksys.jiogamepad` | Jio gamepad |
 | `com.omni.sci` | OEM component |
-| `com.omni.simplesetup` | OEM setup |
+| `com.omni.simplesetup` | **Universal Remote Setup UI** for OMNI BLE/IR remotes (keep enabled if you use Universal Remote in JioSettings) |
 | `com.inn.nvengineer` | OEM component |
 | `com.droidlogic.mictoggle` | Droidlogic mic toggle (redundant with Katniss) |
 | `com.iwedia.ui.rjio.launcher.reliance` | Old Reliance/Jio FTI launcher |

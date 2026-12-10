@@ -153,6 +153,7 @@ Everything core now works. If you want these extras:
 - **Android TV Remote Service** (`com.google.android.tv.remote.service`): install/update from Play Store if you want to control the box from the Google TV app on your phone (`jio-fixes.zip` already enables the system binding for it).
 - **MicBridge** (`dev.dedsec.micbridge`): if your remote's mic button still needs key interception in third-party apps, install MicBridge — `jio-fixes.zip` automatically enables its Accessibility service on boot.
 - **Gboard**: install from Play Store and set as default keyboard (`ime enable` / `ime set`) if you don't want Jio's keyboard.
+- **Play Store "Device isn't Play Protect certified" / search `403` fix**: If Play Store gives a login/something-went-wrong error on search or new installs after GApps updates, either register the box's GSF `android_id` (from `/data/user/0/com.google.android.gsf/databases/gservices.db`) at `https://www.google.com/android/uncertified/` (persists until `/data` is wiped), or enable **Zygisk** in Magisk and flash **`osm0sis/PlayIntegrityFork`** (32-bit `armeabi-v7a` supported; tap **Action** / run `autopif4.sh` if a fingerprint expires). See [docs/root_causes.md](docs/root_causes.md#9-play-store-search--install-403-this-device-isnt-play-protect-certified).
 
 ---
 

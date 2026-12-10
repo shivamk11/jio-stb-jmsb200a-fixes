@@ -20,10 +20,13 @@ settings put secure voice_recognition_service \
 
 pm grant com.google.android.katniss android.permission.RECORD_AUDIO 2>/dev/null || true
 
-# 3. HDMI-CEC, Captive Portal & Backdrop Screensaver
-settings put global hdmi_control_enabled 1
-settings put global hdmi_control_auto_device_off_enabled 1
-settings put global hdmi_cec_volume_control_enabled 1
+# 3. HDMI-CEC (default on only if unset, so user toggle sticks across reboots), Captive Portal & Backdrop Screensaver
+for key in hdmi_control_enabled hdmi_control_auto_device_off_enabled hdmi_cec_volume_control_enabled; do
+  CUR=$(settings get global "$key" 2>/dev/null | tr -d '\r')
+  case "$CUR" in
+    ""|null) settings put global "$key" 1 ;;
+  esac
+done
 settings put global captive_portal_mode 0
 settings put global captive_portal_detection_enabled 0
 settings put secure screensaver_components com.google.android.backdrop/com.google.android.backdrop.Backdrop
@@ -71,9 +74,59 @@ for pkg in \
   com.jio.tvsettings.overlay \
   com.rjil.jiostbsetting \
   com.jio.stb.jioservice \
-  com.iwedia.bluetoothconnectionservice
+  com.iwedia.bluetoothconnectionservice \
+  com.omni.simplesetup \
+  com.jio.universalsetup
 do
   if echo "$DISABLED" | grep -q "^package:${pkg}$"; then
     pm enable "$pkg" 2>/dev/null || true
   fi
 done
+
+# 7. Performance & memory tuning (2 GB RAM / zRAM / Cached Apps Freezer)
+echo 0 > /proc/sys/vm/page-cluster
+echo 60 > /proc/sys/vm/swappiness
+echo 50 > /proc/sys/vm/vfs_cache_pressure
+device_config put activity_manager max_cached_processes 12 2>/dev/null || true
+device_config put activity_manager_native_boot use_freezer true 2>/dev/null || true
+settings put global window_animation_scale 0.5
+settings put global transition_animation_scale 0.5
+settings put global animator_duration_scale 0.5
+settings put global adb_allowed_connection_time 0
+settings put global ota_disable_automatic_update 1
+settings put secure jio_software_update_download 0
+rm -rf /cache/ota_package_ab/* /data/ota_package/* 2>/dev/null || true
+settings put global network_avoid_bad_wifi 0
+settings put global wifi_scan_throttle_enabled 0
+settings put global google_cast_status 1
+
+# 8. Universal Remote EDID properties (populate sys.edid.omni.* from live HDMI EDID if unset)
+if [ -r /sys/class/amhdmitx/amhdmitx0/edid ] && [ -z "$(getprop sys.edid.omni.manuname)" ]; then
+  EDID_RAW=$(cat /sys/class/amhdmitx/amhdmitx0/edid 2>/dev/null | tr -d '\r')
+  EDID_MANU=$(echo "$EDID_RAW" | sed -n 's/^Rx Manufacturer Name:[[:space:]]*//p' | head -n 1)
+  EDID_MON=$(echo "$EDID_RAW" | sed -n 's/^Rx Monitor Name:[[:space:]]*//p' | head -n 1)
+  [ -z "$EDID_MON" ] && EDID_MON=$(echo "$EDID_RAW" | sed -n 's/^Rx Product Name:[[:space:]]*//p' | head -n 1)
+  EDID_PORT=$(echo "$EDID_RAW" | sed -n 's/^Source Physical Address\[a\.b\.c\.d\]:[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)
+  [ -z "$EDID_PORT" ] && EDID_PORT="1"
+  if [ -n "$EDID_MANU" ]; then
+    setprop sys.edid.omni.manuname "$EDID_MANU" 2>/dev/null || /vendor/xbin/resetprop sys.edid.omni.manuname "$EDID_MANU" 2>/dev/null || true
+    [ -n "$EDID_MON" ] && { setprop sys.edid.omni.monitorname "$EDID_MON" 2>/dev/null || /vendor/xbin/resetprop sys.edid.omni.monitorname "$EDID_MON" 2>/dev/null || true; }
+    setprop sys.edid.omni.portnumber "$EDID_PORT" 2>/dev/null || /vendor/xbin/resetprop sys.edid.omni.portnumber "$EDID_PORT" 2>/dev/null || true
+  fi
+fi
+
+# 9. Work around JioUniversalSetup (25.1.9+) IrDbManager self-delete bug on first run
+if [ -d /data/user/0/com.jio.universalsetup ] && [ ! -f /data/user/0/com.jio.universalsetup/shared_prefs/irlearn.xml ]; then
+  mkdir -p /data/user/0/com.jio.universalsetup/shared_prefs
+  cat <<'EOF' > /data/user/0/com.jio.universalsetup/shared_prefs/irlearn.xml
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="dbdelete111" value="true" />
+</map>
+EOF
+  chown -R system:system /data/user/0/com.jio.universalsetup
+  chmod 0700 /data/user/0/com.jio.universalsetup
+  chmod 0771 /data/user/0/com.jio.universalsetup/shared_prefs
+  chmod 0660 /data/user/0/com.jio.universalsetup/shared_prefs/irlearn.xml
+  chcon -R u:object_r:system_app_data_file:s0 /data/user/0/com.jio.universalsetup 2>/dev/null || true
+fi

@@ -3,8 +3,8 @@
 # verify_all.sh — Verify core Android TV fixes on Jio JMSB200A
 # =============================================================================
 
-BOX_IP="192.168.4.28"
-BOX_PORT="5555"
+BOX_IP="${1:-192.168.4.28}"
+BOX_PORT="${2:-5555}"
 BOX="adb -s ${BOX_IP}:${BOX_PORT}"
 
 PASS=0; FAIL=0
@@ -117,6 +117,23 @@ else
   echo "  ❌ jio-fixes .replace file not found"
   ((FAIL++))
 fi
+
+echo ""
+echo "--- OTA & TR-069 Lock ---"
+check "ota_disable_automatic_update=1" "$BOX shell settings get global ota_disable_automatic_update" "1"
+check "jio_software_update_download=0" "$BOX shell settings get secure jio_software_update_download" "0"
+check "adb_allowed_connection_time=0"  "$BOX shell settings get global adb_allowed_connection_time" "0"
+check "Jio OTA domains sinkholed in /etc/hosts" "$BOX shell grep -c 'fota.slv.kai.jiophone.net' /etc/hosts" "1"
+for dir in TR069 JioHttpUpdate JioUsbUpdate JioBackgroundScheduler; do
+  OTA_REP=$($BOX shell su -c "test -f /data/adb/modules/jio-fixes/system/priv-app/$dir/.replace && echo found" 2>/dev/null || true)
+  if [ "$OTA_REP" = "found" ]; then
+    echo "  ✅ $dir hidden via .replace"
+    ((PASS++))
+  else
+    echo "  ❌ $dir .replace not found"
+    ((FAIL++))
+  fi
+done
 
 echo ""
 echo "======================================================================"

@@ -87,3 +87,53 @@ Even though the JMSB200A uses the Amlogic `sc2_s905x4_ah212` SoC and `aml_media.
 2. **Boot-order / `dm-verity` constraint:** `hwcomposer` starts at ~8.3s into boot before Magisk mounts `/vendor` overlays or runs `post-fs-data.sh` (~10.2s), and `vendor-verity` / `odm-verity` are enforcing (`ro.boot.veritymode=enforcing`).
 
 For Dolby Vision files (Profile 5/8) on this box, use a player with GPU/shader-based dynamic tone mapping to HDR10 (such as Kodi 21+ with `libplacebo`).
+
+---
+
+## 7. Performance & Memory Tuning (2 GB RAM / zRAM / Persistent Jio Bloat)
+
+On a 2 GB RAM (`2038 MB`) Amlogic `S905X4` unit running Android 11, stock settings leave very little free memory (`~352 MB` available, `542 MB` swapped to zRAM, frequent `lmkd` churn, and `logd` processing >130 MB/day). The Magisk module applies safe, non-breaking optimizations:
+
+1. **Magisk `.replace` for persistent Jio system-UID bloat (`~202 MB` RAM):**
+   `com.jiostb.fti` (`JioSTBSetup`), `com.rjil.podlogservice` (`PODLogService`), `com.jio.appoptimizer` (`JioAppOptimizer`), `com.rjil.jio.stb.commandreceiver` (`JioCommandReceiver`), and `com.jio.adc.aka` (`AKA`) are marked `persistent` under `system` UID, so `pm disable-user` alone does not prevent Android from launching them at boot. Hiding their `/system/priv-app/*` directories via Magisk `.replace` removes them cleanly without touching the 9 hardware/BT/overlay packages required by the remote and Settings.
+2. **zRAM & VM tuning (`service.sh`):**
+   - `vm.page-cluster=0` — Stock Linux defaults to `3` ($2^3 = 8$ pages read-ahead per swap fault), designed for mechanical HDDs. Because zRAM is RAM-backed with zero seek latency, `page-cluster=0` (standard AOSP/Android zRAM practice) fetches only the requested 1 page per fault, avoiding wasted CPU decompression cycles and UI stutter.
+   - `vm.swappiness=60`, `vm.vfs_cache_pressure=50` — Reduces premature swapping of active UI/app pages and retains filesystem dentry/inode caches longer.
+3. **Android 11 Cached Apps Freezer & Process Cap (`service.sh`):**
+   - `device_config put activity_manager_native_boot use_freezer true` — Official AOSP Android 11+ feature (`cgroup v2` freezer, verified supported in `/sys/fs/cgroup/freezer`) that suspends CPU execution for cached background apps instead of letting them burn CPU or thrash `lmkd`.
+   - `device_config put activity_manager max_cached_processes 12` (down from AOSP `32`) — Bounds idle cached apps on 2 GB RAM to curb zRAM/LMK thrashing while leaving foreground apps, active playback, and system/casting services unrestricted (no `appops` `RUN_IN_BACKGROUND` blocks are applied).
+4. **AOSP `logd` buffer size (`system.prop`):**
+   - `persist.logd.size=262144` (256 KB, AOSP default vs Jio's 1 MB `1048576`) reduces `logd` memory and CPU overhead.
+5. **Snappier UI transitions (`service.sh`):**
+   - `window_animation_scale`, `transition_animation_scale`, and `animator_duration_scale` set to `0.5`.
+
+---
+
+## 8. Universal Remote Setup (`com.omni.simplesetup` Missing EDID Properties)
+
+`com.omni.simplesetup` (`JioSimpleSetup.apk`) reads `sys.edid.omni.manuname`, `sys.edid.omni.monitorname`, and `sys.edid.omni.portnumber` in `HdmiManager.getEdidInfo()`. When those properties are empty, Auto Setup (`mSetupMode=1`, which pushes IR codesets from the APK's 10,961-entry `WittDbManager` database over BLE GATT) aborts with `onEdidInfoNotFound` and falls back to Manual Hold-and-Search (`mSetupMode=3`, `dbType=1`), which does not respond on the `OMNI 43 Dedicated V3` (`A.0.3.A.1.9.19202`) remote.
+
+`service.sh` dynamically parses `/sys/class/amhdmitx/amhdmitx0/edid` at boot (`Rx Manufacturer Name`, `Rx Monitor Name` / `Rx Product Name`, and `Source Physical Address[a.b.c.d]`) and populates `sys.edid.omni.*` so Universal Remote Auto Setup works on any TV.
+
+On firmware `25.1.9+` (`com.jio.universalsetup`, Weida remote), `IrDbManager$SQL_Runnable` has a first-run bug where it deletes `/data/data/com.jio.universalsetup/` when `dbdelete111` in `irlearn.xml` is `false`, then fails `mkdir()` on `databases/` and crashes with a `NullPointerException` in `WeidaManager.getAllVendorsByDatabase()`. `service.sh` pre-seeds `irlearn.xml` with `dbdelete111=true` so `ir_db` extracts cleanly.
+
+---
+
+## 9. Play Store Search / Install 403 (`This device isn't Play Protect certified`)
+
+Because `JMSB200A` (`Jio/4KOTTSTB/MSTB`) is an uncertified AOSP build running MindTheGapps (`MGM`), once Play Store (`com.android.vending`) and Google Play Services (`com.google.android.gms`) self-update, Play Store enforces Play Protect certification on searches and new app installs (`Volley` HTTP `403` on `/fdfe/getCluster` and `NetworkRequestException: This device isn't Play Protect certified`), even if pending updates still work.
+
+There are two ways to fix this:
+
+1. **One-time GSF Android ID registration (persists until `/data` is wiped):**
+   - Read `android_id` from `/data/user/0/com.google.android.gsf/databases/gservices.db` (`SELECT value FROM main WHERE name='android_id';`).
+   - Register that ID at `https://www.google.com/android/uncertified/` using the Google account signed in on the box.
+   - Clear Play Store data and trigger a GMS checkin:
+     ```sh
+     pm clear com.android.vending
+     am broadcast -a android.server.checkin.CHECKIN -n com.google.android.gms/.checkin.CheckinService
+     ```
+2. **Automated spoofing via Zygisk + PlayIntegrityFork (`osm0sis/PlayIntegrityFork`):**
+   - Enable **Zygisk** in Magisk (`magisk --sqlite "REPLACE INTO settings (key,value) VALUES('zygisk',1);"`).
+   - Flash `PlayIntegrityFork` (ships `zygisk/armeabi-v7a.so` for 32-bit Android 11) and reboot.
+   - Run `/data/adb/modules/playintegrityfix/autopif4.sh` (or tap **Action** in Magisk → Modules) whenever Google revokes the spoofed fingerprint.
