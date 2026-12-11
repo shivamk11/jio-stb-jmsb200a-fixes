@@ -115,7 +115,10 @@ adb -s YOUR_BOX_IP:5555 install your-launcher.apk
 #### What `jio-fixes.zip` does for you automatically
 - **Auto-fixes `MGM` (GApps):** Moves `GoogleServicesFramework` to `/product/priv-app/`, merges its permissions XML, and extracts the 32-bit `lib/arm/*.so` libraries needed so Play Services, Play Store, Google Cast, and Assistant don't crash.
 - **Patches system binaries (all-in-one for `24.1.39` & `25.1.9`):** Bundles and installs firmware-matched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (fixes HDMI-CEC volume, TV remote control of the box, sideloading, BLE remote pairing, mic key routing, `android.settings.SETTINGS` priority over Jio Settings, and Android TV Remote Service binding) and clears `package_cache`. On any other firmware, it skips those 3 binaries cleanly and still applies all universal fixes.
-- **Hardens OTA & TR-069 Lock:** Hides `TR069`, `JioHttpUpdate`, `JioUsbUpdate`, `JioBackgroundScheduler`, and Jio bloat/ad APKs via Magisk `.replace`, sinkholes Jio OTA/TR-069 domains in `/etc/hosts`, and sets `ota_disable_automatic_update=1`, `jio_software_update_download=0`, and `adb_allowed_connection_time=0` on boot.
+- **Hardens OTA & TR-069 Lock:** Hides `TR069`, `JioHttpUpdate`, `JioUsbUpdate`, `JioBackgroundScheduler`, and Jio bloat/ad APKs via Magisk `.replace`, sinkholes Jio OTA/TR-069 & ad/promo domains (`jtvp.cms.jio.com`, `siglyapi.jio.com`) in `/etc/hosts`, and sets `ota_disable_automatic_update=1`, `jio_software_update_download=0`, and `adb_allowed_connection_time=0` on boot.
+- **Built-in Bootloop Guard (`post-fs-data.sh` + `service.sh`):** Counts failed boots in `/cache/.jio_fixes_boot_count` and automatically disables Magisk modules if `sys.boot_completed=1` is not reached 3 times in a row.
+- **Hi-Res Bluetooth Audio (`system.prop`):** Disables A2DP DSP offload (`persist.bluetooth.a2dp_offload.disabled=true`) and enables software **LDAC** (auto + ABR), **aptX / aptX-HD**, and **AAC** with `4096` BT ring buffers.
+- **PlayIntegrityFix Auto-Refresh (`service.sh`):** When `PlayIntegrityFork` is installed, automatically enforces `spoofProvider=1` + `spoofVendingFinger=1` and refreshes the Pixel Canary fingerprint via `autopif4.sh` if older than 21 days.
 - **Fixes core bugs on every boot (`service.sh`):**
   - Fixes **Home button** (`user_setup_complete=1`, `device_provisioned=1`, `tv_user_setup_complete=1`)
   - Fixes **Mic / Voice button** (`voice_interaction_service`, `assistant`, and `voice_recognition_service` → Google Katniss + `RECORD_AUDIO` permission)
@@ -154,7 +157,8 @@ Everything core now works. If you want these extras:
 - **Android TV Remote Service** (`com.google.android.tv.remote.service`): install/update from Play Store if you want to control the box from the Google TV app on your phone (`jio-fixes.zip` already enables the system binding for it).
 - **MicBridge** (`dev.dedsec.micbridge`): if your remote's mic button still needs key interception in third-party apps, install MicBridge — `jio-fixes.zip` automatically enables its Accessibility service on boot.
 - **Gboard**: install from Play Store and set as default keyboard (`ime enable` / `ime set`) if you don't want Jio's keyboard.
-- **Play Store "Device isn't Play Protect certified" / search `403` fix**: If Play Store gives a login/something-went-wrong error on search or new installs after GApps updates, either register the box's GSF `android_id` (from `/data/user/0/com.google.android.gsf/databases/gservices.db`) at `https://www.google.com/android/uncertified/` (persists until `/data` is wiped), or enable **Zygisk** in Magisk and flash **`osm0sis/PlayIntegrityFork`** (32-bit `armeabi-v7a` supported; tap **Action** / run `autopif4.sh` if a fingerprint expires). See [docs/root_causes.md](docs/root_causes.md#9-play-store-search--install-403-this-device-isnt-play-protect-certified).
+- **Play Store "Device isn't Play Protect certified" / search `403` fix**: Enable **Zygisk** in Magisk, flash **`osm0sis/PlayIntegrityFork`**, run `autopif4.sh`, and set `spoofProvider=1` + `spoofVendingFinger=1` in `custom.pif.prop` (keep `spoofVendingSdk=0` for Android TV apps). `jio-fixes.zip` (`v1.2+`) automates `zygisk=1`, enforces those flags, and auto-refreshes expired Canary fingerprints (>21 days) on boot. See [docs/root_causes.md](docs/root_causes.md#9-play-store-search--install-403-this-device-isnt-play-protect-certified).
+- **Remote Shortcut Remapping**: Install `jio_remote_remapper` from `themayankraut/OpenJioSTB-Systemless` for Triple-Tap to Map on TV + WebUI (`http://<STB_IP>:8080`), or use Key Mapper for custom combos.
 
 ---
 
@@ -162,14 +166,16 @@ Everything core now works. If you want these extras:
 
 | Doc | What's inside |
 |---|---|
+| [CHANGELOG.md](CHANGELOG.md) | Release history from `v1.0` to `v1.3` |
 | [docs/root_causes.md](docs/root_causes.md) | Deep technical explanation of why Home, Mic, Assistant Settings, and the sleep overlay broke |
 | [docs/package_allowlist.md](docs/package_allowlist.md) | Which 9 Jio packages **must never be disabled** (or your remote breaks) vs ~40 safe to disable |
-| [docs/smali_patches.md](docs/smali_patches.md) | All 17 Smali edits in `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (if you're on a firmware other than `24.1.39` / `25.1.9`) |
+| [docs/smali_patches.md](docs/smali_patches.md) | All 18 Smali/Manifest edits in `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (if you're on a firmware other than `24.1.39` / `25.1.9`) |
 | [docs/firmware_differences.md](docs/firmware_differences.md) | Side-by-side comparison of `24.1.39` vs `25.1.9` |
 | [docs/vs_krishnasen_jiostb.md](docs/vs_krishnasen_jiostb.md) | Package & APK differences compared to `krishnasen2401/jiostb` |
 
 ---
 
 ## Credits
-- **[krishnasen2401/jiostb](https://github.com/krishnasen2401/jiostb)** — ADB unlocker & `1CLICK_POST_ADB_SETUP`
+- **[krishnasen2401/jiostb](https://github.com/krishnasen2401/jiostb)** — ADB unlocker, `1CLICK_POST_ADB_SETUP`, and `dnshole` ad domains
+- **[themayankraut/OpenJioSTB-Systemless](https://github.com/themayankraut/OpenJioSTB-Systemless)** — Bootloop protector, Hi-Res Bluetooth codec props, and `jio_remote_remapper`
 - **[JFC-Group/Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)** — Bootloader unlock, SELinux permissive, and `boot.img` root tools
