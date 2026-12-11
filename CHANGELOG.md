@@ -2,6 +2,10 @@
 
 All notable changes to `jio-stb-jmsb200a-fixes` (`jio-fixes.zip`) are documented in this file.
 
+## [v1.4] — 2026-12-11
+### Changed
+- **24h Periodic PlayIntegrityFix Refresh (`service.sh`)**: Runs a zero-overhead 24h background loop in addition to the boot check, so `custom.pif.prop` automatically refreshes after 21 days even if the box is never rebooted (e.g. only put to sleep).
+
 ## [v1.3] — 2026-12-11
 ### Added
 - **Built-in Bootloop Guard** (`post-fs-data.sh` + `service.sh`): Tracks consecutive failed boots in `/cache/.jio_fixes_boot_count` and automatically disables Magisk modules if `sys.boot_completed=1` is not reached 3 times in a row.
