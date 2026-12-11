@@ -2,6 +2,8 @@
 # service.sh — runs after boot_completed, applies and persists all core Android TV fixes
 
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done
+echo 0 > /cache/.jio_fixes_boot_count 2>/dev/null || true
+echo 0 > /data/adb/.jio_fixes_boot_count 2>/dev/null || true
 sleep 3
 
 # 1. Provisioning flags & Developer Options (Home key, SetupWraith & Settings fix)

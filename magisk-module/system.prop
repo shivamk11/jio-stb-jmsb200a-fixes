@@ -2,3 +2,14 @@ persist.jio.hdmi.cec.enable=true
 persist.vendor.media.bootvideo=0
 persist.sys.bootvideo=0
 persist.logd.size=262144
+
+# Hi-Res Bluetooth Audio (software Fluoride LDAC / aptX / aptX-HD / AAC)
+persist.bluetooth.a2dp_offload.disabled=true
+persist.vendor.bt.a2dp.ldac=true
+persist.vendor.bt.a2dp.aac=true
+persist.vendor.bt.a2dp.aptx=true
+persist.vendor.bt.a2dp.aptxhd=true
+persist.bluetooth.ldac_abr=true
+persist.bluetooth.ldac.quality=auto
+persist.vendor.service.bt.buf_size=4096
+persist.service.bt.buf_size=4096
