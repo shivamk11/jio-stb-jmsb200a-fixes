@@ -2,6 +2,10 @@
 
 All notable changes to `jio-stb-jmsb200a-fixes` (`jio-fixes.zip`) are documented in this file.
 
+## [v1.5] — 2026-12-23
+### Fixed
+- **Expiry-Aware PlayIntegrityFix Refresh (`service.sh`)**: Parses `# Estimated Expiry: YYYY-MM-DD` directly from `custom.pif.prop` and refreshes when today ≥ expiry (falling back to `-mtime +21` if no expiry line exists), preventing expired Canary props generated less than 21 days earlier from waiting too long.
+
 ## [v1.4] — 2026-12-11
 ### Changed
 - **24h Periodic PlayIntegrityFix Refresh (`service.sh`)**: Runs a zero-overhead 24h background loop in addition to the boot check, so `custom.pif.prop` automatically refreshes after 21 days even if the box is never rebooted (e.g. only put to sleep).

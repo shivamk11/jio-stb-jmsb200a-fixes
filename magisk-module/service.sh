@@ -133,7 +133,7 @@ EOF
   chcon -R u:object_r:system_app_data_file:s0 /data/user/0/com.jio.universalsetup 2>/dev/null || true
 fi
 
-# 10. PlayIntegrityFix: enforce spoofProvider=1 & spoofVendingFinger=1, and auto-refresh Canary prop if >21 days old (boot + every 24h)
+# 10. PlayIntegrityFix: enforce spoofProvider=1 & spoofVendingFinger=1, and auto-refresh Canary prop on expiry or >21d (boot + every 24h)
 PIF_DIR="/data/adb/modules/playintegrityfix"
 refresh_pif_if_stale() {
   [ -d "$PIF_DIR" ] && [ ! -f "$PIF_DIR/disable" ] || return 0
@@ -141,7 +141,19 @@ refresh_pif_if_stale() {
     sed -i 's/^spoofProvider=0/spoofProvider=1/; s/^spoofVendingFinger=0/spoofVendingFinger=1/' "$PIF_DIR/custom.pif.prop" 2>/dev/null || true
   fi
   [ -f "$PIF_DIR/autopif4.sh" ] || return 0
-  if [ ! -f "$PIF_DIR/custom.pif.prop" ] || [ -n "$(find "$PIF_DIR/custom.pif.prop" -mtime +21 2>/dev/null)" ]; then
+  NEED_REFRESH=0
+  if [ ! -f "$PIF_DIR/custom.pif.prop" ]; then
+    NEED_REFRESH=1
+  else
+    EXPIRY=$(sed -n 's/^# *Estimated Expiry: *\([0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\).*/\1/p' "$PIF_DIR/custom.pif.prop" | head -n 1)
+    TODAY=$(date +%Y-%m-%d 2>/dev/null)
+    if [ -n "$EXPIRY" ] && [ -n "$TODAY" ]; then
+      [ "$TODAY" \> "$EXPIRY" ] || [ "$TODAY" = "$EXPIRY" ] && NEED_REFRESH=1
+    elif [ -n "$(find "$PIF_DIR/custom.pif.prop" -mtime +21 2>/dev/null)" ]; then
+      NEED_REFRESH=1
+    fi
+  fi
+  if [ "$NEED_REFRESH" = "1" ]; then
     TRIES=0
     while [ "$TRIES" -lt 12 ]; do
       ping -c 1 -W 2 8.8.8.8 >/dev/null 2>&1 && break
