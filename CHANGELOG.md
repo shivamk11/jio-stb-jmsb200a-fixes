@@ -29,6 +29,8 @@ First complete, cold-boot-verified QoL Magisk module for **LineageOS 18.1 TV v2 
   - Replaces `TwoPanelSettingsOverlay` with Amlogic `DroidTvSettings` (usable resolution, HDR policy, audio formats, and CEC volume control toggles).
 - **Audio & Remote Keylayout (`system.prop` + `Vendor_2717_Product_32b9.kl`):**
   - Includes Hi-Res Bluetooth audio codec props and stock Jio BLE remote keylayout.
+- **Backdrop Screensaver & Katniss Voice Defaults (`service.sh`):**
+  - Sets `screensaver_components` to `com.google.android.backdrop/.Backdrop`, configures `voice_interaction_service` / `assistant` / `voice_recognition_service` for Katniss (auto-detects old vs `7.55+` class name), and grants `RECORD_AUDIO`.
 
 ---
 

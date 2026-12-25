@@ -20,7 +20,7 @@ for key in hdmi_control_enabled hdmi_control_auto_device_off_enabled hdmi_contro
   esac
 done
 
-# 3. Device display name & network / ADB QoL
+# 3. Device display name, Screensaver (Backdrop), Voice/Assistant (Katniss) & network / ADB QoL
 settings put global device_name "JMSB200A"
 settings put global adb_allowed_connection_time 0
 settings put global captive_portal_mode 0
@@ -28,6 +28,22 @@ settings put global captive_portal_detection_enabled 0
 settings put global network_avoid_bad_wifi 0
 settings put global wifi_scan_throttle_enabled 0
 settings put global google_cast_status 1
+
+if pm path com.google.android.backdrop >/dev/null 2>&1; then
+  settings put secure screensaver_components com.google.android.backdrop/com.google.android.backdrop.Backdrop
+  settings put secure screensaver_enabled 1
+fi
+
+if pm path com.google.android.katniss >/dev/null 2>&1; then
+  settings put secure voice_interaction_service com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService
+  settings put secure assistant com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService
+  if dumpsys package com.google.android.katniss 2>/dev/null | grep -q "com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService"; then
+    settings put secure voice_recognition_service com.google.android.katniss/com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService
+  else
+    settings put secure voice_recognition_service com.google.android.katniss/com.google.android.apps.gsa.binaries.tv.serviceapi.KatnissRecognitionService
+  fi
+  pm grant com.google.android.katniss android.permission.RECORD_AUDIO 2>/dev/null || true
+fi
 
 # 4. Animations & 2 GB RAM / zRAM / Freezer tuning
 settings put global window_animation_scale 0.5

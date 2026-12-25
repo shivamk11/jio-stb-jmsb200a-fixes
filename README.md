@@ -18,6 +18,7 @@ Single repo covering **both** setups for the **Jio Set-Top Box (`JMSB200A`)**:
 > - **Netflix AV1 loading hang fix**: comments out only `OMX.amlogic.av1.decoder.awesome2.secure` in Magisk-mounted `system/vendor/etc/media_codecs.xml` (non-secure AV1 and secure HEVC remain enabled). Netflix plays **4K HEVC HDR + Dolby Atmos** immediately.
 > - **Google Cast (`mediashell`) `signRSA` fix**: creates the `mediashell_app` SELinux domain via `magiskpolicy --live` in `post-fs-data.sh` (before `zygote`) and mounts `system_ext_seapp_contexts` + `system_ext_mac_permissions.xml` (`signRSA_err=0`, `ssl_auth_err=0`).
 > - **Android TV Remote Service fix**: static RRO `TvRemoteOverlay.apk` sets `config_tvRemoteServicePackage` (`0x01040251`) to `com.google.android.tv.remote.service` so `system_server` binds `AtvRemoteProviderService` and registers the virtual `uinput` remote cleanly.
+> - **Backdrop screensaver & Katniss voice defaults**: switches screensaver to `com.google.android.backdrop/.Backdrop`, sets `voice_interaction_service` / `assistant` / `voice_recognition_service` to Katniss (auto-detecting old vs modern class name), and grants `RECORD_AUDIO`.
 > - **Display / HDR / Audio / CEC Settings**: replaces LineageOS `TwoPanelSettingsOverlay` with Amlogic `DroidTvSettings.apk` + `services.jar` + `com.android.tv.settings.amlogic.xml`.
 > - **Hi-Res BT props & Jio BLE remote keylayout** (`system.prop`, `Vendor_2717_Product_32b9.kl`).
 
@@ -34,10 +35,11 @@ Single repo covering **both** setups for the **Jio Set-Top Box (`JMSB200A`)**:
    adb -s YOUR_BOX_IP:5555 reboot
    ```
    *(No `PlayIntegrityFork` needed — Netflix 4K HDR + Dolby Atmos works out of the box.)*
-6. **Update the 3 old 2020 MindTheGapps APKs** (required for Google TV Remote discovery `_androidtvremote2._tcp.` and modern GMS/Cast compatibility):
+6. **Update the 4 old 2020/2021 MindTheGapps APKs** (required for Google TV Remote discovery `_androidtvremote2._tcp.` and modern GMS/Cast/voice compatibility):
    - `com.google.android.gms` → `26.49.34` (or latest via Play Store)
    - `com.google.android.apps.mediashell` → `3.74+`
    - `com.google.android.tv.remote.service` → `7.1+`
+   - `com.google.android.katniss` → `7.55+`
 7. **Install your launcher & apps** (e.g. CleanYourTV, JioBleMic, Netflix, Prime Video, Hotstar, Apple TV, Plex, Jellyfin, YouTube, LocalSend).
 
 ---
