@@ -1,0 +1,6 @@
+id=jmsb200a-lineage-qol
+name=JMSB200A LineageOS 18.1 QoL Fixes
+version=v1.0
+versionCode=1
+author=community
+description=Fixes JMSB200A model/device props, BLE remote reconnect, HDMI-CEC, Hi-Res BT codecs, VM/animation tuning, ADB persistence, and bootloop guard on LineageOS 18.1 TV

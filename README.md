@@ -1,4 +1,48 @@
-# Jio STB JMSB200A — Complete Beginner-Friendly Setup & Fix Guide
+# Jio STB JMSB200A — Fixes & Setup Guide (LineageOS 18.1 TV + Stock JioOS)
+
+Single repo covering **both** setups for the **Jio Set-Top Box (`JMSB200A`)**:
+
+| Option | Zip in this repo | Source folder | Status |
+|---|---|---|---|
+| **LineageOS 18.1 TV v2** (`18.1-20261215-UNOFFICIAL-jmsc200a`) | [`jmsb200a-lineage-qol-v1.0.zip`](jmsb200a-lineage-qol-v1.0.zip) | [`lineage-qol-module/`](lineage-qol-module/) | Verified daily driver (4K HDR + Dolby Atmos, Cast, Google TV Remote, clean HDCP 2.2) |
+| **Stock JioOS** (`24.1.39` & `25.1.9`) | [`jio-fixes.zip`](jio-fixes.zip) (`v1.5`) | [`magisk-module/`](magisk-module/) | Verified daily driver (Home, Mic, Play Store, OTA lock, CEC, Hi-Res BT) |
+
+---
+
+## Option A — LineageOS 18.1 TV v2 (`jmsb200a-lineage-qol-v1.0.zip`)
+
+> **What's fixed automatically by `jmsb200a-lineage-qol-v1.0.zip`:**
+> - **Clean single HDCP 2.2 boot start** (`system/vendor/bin/hdcp_tx22` wrapper + `service.sh` + `hdmi_watch.sh`): eliminates mid-bootanim blank screen, handles HDMI hotplug (`hdmi_plug.jar`), and keeps `FSM STATE_AUTH` with `mailbox_err=0` (single 1–2s handshake flash after home screen).
+> - **Stock `25.1.9` certified identity** (`post-fs-data.sh`): `resetprop -n` sets `Jio` / `JMSB200A` / `MSTB` / `4KOTTSTB` / `25.1.9` release-keys fingerprint while keeping `ro.debuggable=1` and `ro.adb.secure=0`. Includes a bootloop guard.
+> - **Netflix `(-14)` *"not optimized"* warning fix**: adds `com.netflix.ninja` to the Doze whitelist on boot.
+> - **Netflix AV1 loading hang fix**: comments out only `OMX.amlogic.av1.decoder.awesome2.secure` in Magisk-mounted `system/vendor/etc/media_codecs.xml` (non-secure AV1 and secure HEVC remain enabled). Netflix plays **4K HEVC HDR + Dolby Atmos** immediately.
+> - **Google Cast (`mediashell`) `signRSA` fix**: creates the `mediashell_app` SELinux domain via `magiskpolicy --live` in `post-fs-data.sh` (before `zygote`) and mounts `system_ext_seapp_contexts` + `system_ext_mac_permissions.xml` (`signRSA_err=0`, `ssl_auth_err=0`).
+> - **Android TV Remote Service fix**: static RRO `TvRemoteOverlay.apk` sets `config_tvRemoteServicePackage` (`0x01040251`) to `com.google.android.tv.remote.service` so `system_server` binds `AtvRemoteProviderService` and registers the virtual `uinput` remote cleanly.
+> - **Display / HDR / Audio / CEC Settings**: replaces LineageOS `TwoPanelSettingsOverlay` with Amlogic `DroidTvSettings.apk` + `services.jar` + `com.android.tv.settings.amlogic.xml`.
+> - **Hi-Res BT props & Jio BLE remote keylayout** (`system.prop`, `Vendor_2717_Product_32b9.kl`).
+
+### LineageOS 18.1 Flash & Setup Steps
+1. **Back up stock environment & configs** (serial, MAC, `/vendor/etc`, `hdcp/pairing.bin`).
+2. **Prepare bootloader env:** `otg_device=1`, SELinux `permissive`, and `vbmeta` `flags=0x03`.
+3. **Flash LineageOS 18.1 TV v2** (`18.1-20261215-UNOFFICIAL-jmsc200a`), then **Wipe data / factory reset** in Recovery (use a USB keyboard).
+4. **Re-apply env**, flash **Fixed MindTheGapps** (Android 11 ARM TV), and install **Magisk** (tested with Magisk 31.1).
+   > **Note:** Keep active slot on `_a` — never switch active slots to `_b`.
+5. **Install `jmsb200a-lineage-qol-v1.0.zip`** in Magisk (and optionally `jio_remote_remapper`):
+   ```bash
+   adb -s YOUR_BOX_IP:5555 push jmsb200a-lineage-qol-v1.0.zip /sdcard/
+   adb -s YOUR_BOX_IP:5555 shell su -c 'magisk --install-module /sdcard/jmsb200a-lineage-qol-v1.0.zip'
+   adb -s YOUR_BOX_IP:5555 reboot
+   ```
+   *(No `PlayIntegrityFork` needed — Netflix 4K HDR + Dolby Atmos works out of the box.)*
+6. **Update the 3 old 2020 MindTheGapps APKs** (required for Google TV Remote discovery `_androidtvremote2._tcp.` and modern GMS/Cast compatibility):
+   - `com.google.android.gms` → `26.49.34` (or latest via Play Store)
+   - `com.google.android.apps.mediashell` → `3.74+`
+   - `com.google.android.tv.remote.service` → `7.1+`
+7. **Install your launcher & apps** (e.g. CleanYourTV, JioBleMic, Netflix, Prime Video, Hotstar, Apple TV, Plex, Jellyfin, YouTube, LocalSend).
+
+---
+
+## Option B — Stock JioOS (`24.1.39` & `25.1.9`, `jio-fixes.zip`)
 
 Turn a locked **Jio Set-Top Box (`JMSB200A`)** into a clean, working **Android TV** box (with working Home button, Voice/Mic button, Google Play Store, HDMI-CEC, Bluetooth remote pairing, and no 28-minute sleep popup).
 

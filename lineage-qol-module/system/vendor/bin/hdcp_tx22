@@ -1,0 +1,9 @@
+#!/system/bin/sh
+# Defer HDCP 2.2 until after cold boot completes so systemcontrol cannot race
+# bootanim/SurfaceFlinger/HWC on repeater TVs. service.sh starts HDCP 2.2 once
+# cleanly right as the home screen loads (no phy reset or 10s delay needed).
+REAL="/data/adb/modules/jmsb200a-lineage-qol/real/hdcp_tx22"
+if [ "$(getprop sys.boot_completed)" != "1" ]; then
+  exit 0
+fi
+exec "$REAL" "$@"

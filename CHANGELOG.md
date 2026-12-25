@@ -1,6 +1,38 @@
 # Changelog
 
-All notable changes to `jio-stb-jmsb200a-fixes` (`jio-fixes.zip`) are documented in this file.
+All notable changes to `jio-stb-jmsb200a-fixes` — covering both **LineageOS 18.1 TV** (`jmsb200a-lineage-qol-v1.0.zip`) and **Stock JioOS `24.1.39` / `25.1.9`** (`jio-fixes.zip`) — are documented in this file.
+
+---
+
+## LineageOS 18.1 TV (`jmsb200a-lineage-qol-v1.0.zip`)
+
+### [v1.0] — 2026-12-25
+First complete, cold-boot-verified QoL Magisk module for **LineageOS 18.1 TV v2 (`18.1-20261215-UNOFFICIAL-jmsc200a`)** on **`JMSB200A`**.
+
+#### Added & Fixed
+- **Clean Single HDCP 2.2 Boot Start (`system/vendor/bin/hdcp_tx22` + `service.sh` + `hdmi_watch.sh`):**
+  - Captures the box's own `/vendor/bin/hdcp_tx22` into `real/hdcp_tx22` during install (`customize.sh`) and wraps it so `systemcontrol` cannot race bootanim/SurfaceFlinger.
+  - Starts `hdcp_tx22` once cleanly after `init.svc.bootanim` stops (`printf '2' > hdcp_mode`, no newline), eliminating mid-bootanim blank screens and giving a single 1–2s handshake flash (`FSM STATE_AUTH`, `mailbox_err=0`).
+  - `hdmi_watch.sh` handles HDMI HPD hotplug (`hdmi_plug.jar` → `HDMI Out 0x400`, `STREAM_MUSIC=15`) and only restarts `hdcp_tx22` on wake when missing, duplicated, wrong mode, or logging mailbox errors.
+- **Stock `25.1.9` Certified Identity (`post-fs-data.sh`):**
+  - Uses `magisk resetprop -n` (keeps `ro.debuggable=1` / `ro.adb.secure=0`) to spoof `Jio` / `JMSB200A` / `MSTB` / `4KOTTSTB` / `Jio/4KOTTSTB/MSTB:11/25.1.9/1:user/release-keys` + `verifiedbootstate=green` + `vbmeta.device_state=locked` + partition build props.
+  - Includes bootloop guard (`case "$CNT" in ''|*[!0-9]*) CNT=0 ;; esac`).
+- **Netflix `(-14)` *"This device is not optimized for Netflix"* Dialog Fix (`service.sh`):**
+  - Adds `com.netflix.ninja` to the Doze whitelist (`dumpsys deviceidle whitelist +com.netflix.ninja`) so `AlwaysFreshNewJobService` can start `NetflixService` without `Background start not allowed`.
+- **Netflix AV1 Loading Hang Fix (`system/vendor/etc/media_codecs.xml`):**
+  - Comments out only `OMX.amlogic.av1.decoder.awesome2.secure` (whose `ammvdec_av1_v4l` resets with `es frames buffering: 0` on both LineageOS and stock `25.1.9`). Non-secure AV1 and secure HEVC remain enabled — Netflix plays **4K HEVC HDR + Dolby Atmos** immediately.
+- **Google Cast (`com.google.android.apps.mediashell`) `signRSA` Fix (`post-fs-data.sh` + `system/system_ext/etc/selinux/`):**
+  - Creates the `mediashell_app` SELinux domain via `magiskpolicy --live` in `post-fs-data.sh` (before `zygote`) and adds `system_ext_seapp_contexts` + `system_ext_mac_permissions.xml` so `/vendor/lib/libwvhidl.so` accepts Cast `signRSA` calls (`signRSA_err=0`, `ssl_auth_err=0`).
+- **Android TV Remote Service Fix (`system/product/overlay/TvRemoteOverlay/TvRemoteOverlay.apk`):**
+  - Static RRO targeting `android` that sets `config_tvRemoteServicePackage` (`0x01040251`, empty in LineageOS 18.1) to `com.google.android.tv.remote.service` so `TvRemoteProviderWatcher` binds `AtvRemoteProviderService` and registers the `uinput` virtual remote cleanly instead of crashing on disconnect.
+- **Full Display / HDR / CEC Settings (`DroidTvSettings.apk` + `services.jar` + `com.android.tv.settings.amlogic.xml`):**
+  - Replaces `TwoPanelSettingsOverlay` with Amlogic `DroidTvSettings` (usable resolution, HDR policy, audio formats, and CEC volume control toggles).
+- **Audio & Remote Keylayout (`system.prop` + `Vendor_2717_Product_32b9.kl`):**
+  - Includes Hi-Res Bluetooth audio codec props and stock Jio BLE remote keylayout.
+
+---
+
+## Stock JioOS `24.1.39` / `25.1.9` (`jio-fixes.zip`)
 
 ## [v1.5] — 2026-12-23
 ### Fixed
