@@ -27,4 +27,7 @@ set_perm "$MODPATH/system/system_ext/etc/selinux/system_ext_seapp_contexts" 0 0 
 set_perm "$MODPATH/system/system_ext/etc/selinux/system_ext_mac_permissions.xml" 0 0 0644 u:object_r:mac_perms_file:s0
 set_perm "$MODPATH/system/product/overlay/TvRemoteOverlay" 0 0 0755 u:object_r:vendor_overlay_file:s0
 set_perm "$MODPATH/system/product/overlay/TvRemoteOverlay/TvRemoteOverlay.apk" 0 0 0644 u:object_r:vendor_overlay_file:s0
+
+# Clear package cache so DroidTvSettings / TwoPanelSettingsOverlay / TvRemoteOverlay changes apply cleanly on first boot
+rm -rf /data/system/package_cache/* 2>/dev/null || true
 ui_print "- Done. Reboot to activate."
