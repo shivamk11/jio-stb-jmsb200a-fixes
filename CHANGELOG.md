@@ -31,6 +31,9 @@ First complete, cold-boot-verified QoL Magisk module for **LineageOS 18.1 TV v2 
   - Includes Hi-Res Bluetooth audio codec props and stock Jio BLE remote keylayout.
 - **Backdrop Screensaver & Katniss Voice Defaults (`service.sh`):**
   - Sets `screensaver_components` to `com.google.android.backdrop/.Backdrop`, configures `voice_interaction_service` / `assistant` / `voice_recognition_service` for Katniss (auto-detects old vs `7.55+` class name), and grants `RECORD_AUDIO`.
+- **Overnight Deep-Suspend & 1.4→2.2 Handshake Fixes (`service.sh`):**
+  - Sets `sleep_timeout=-1` (matching stock JioOS) so idle boxes stay on Backdrop instead of entering un-wakeable Amlogic `deep` suspend overnight.
+  - Pulses `phy 0 → 1` before starting `hdcp_tx22` when `hdcp_mode != 22` so the TV cleanly re-syncs if `systemcontrol` fell back to HDCP 1.4 during boot.
 
 ---
 

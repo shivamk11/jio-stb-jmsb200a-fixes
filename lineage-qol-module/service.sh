@@ -20,8 +20,10 @@ for key in hdmi_control_enabled hdmi_control_auto_device_off_enabled hdmi_contro
   esac
 done
 
-# 3. Device display name, Screensaver (Backdrop), Voice/Assistant (Katniss) & network / ADB QoL
+# 3. Device display name, Sleep (never deep-suspend when idle, match stock JioOS),
+#    Screensaver (Backdrop), Voice/Assistant (Katniss) & network / ADB QoL
 settings put global device_name "JMSB200A"
+settings put secure sleep_timeout -1
 settings put global adb_allowed_connection_time 0
 settings put global captive_portal_mode 0
 settings put global captive_portal_detection_enabled 0
@@ -68,8 +70,17 @@ if [ "$(cat /sys/class/amhdmitx/amhdmitx0/hpd_state 2>/dev/null | tr -d '\r\n ')
   done
   sleep 1
   if ! pgrep -x hdcp_tx22 >/dev/null 2>&1; then
+    CUR_MODE=$(cat /sys/class/amhdmitx/amhdmitx0/hdcp_mode 2>/dev/null | tr -d '\r\n ')
+    if [ "$CUR_MODE" != "22" ]; then
+      echo 0 > /sys/class/amhdmitx/amhdmitx0/phy 2>/dev/null || true
+      sleep 1
+    fi
     printf '2' > /sys/class/amhdmitx/amhdmitx0/hdcp_mode 2>/dev/null || true
     sleep 0.5
+    if [ "$CUR_MODE" != "22" ]; then
+      echo 1 > /sys/class/amhdmitx/amhdmitx0/phy 2>/dev/null || true
+      sleep 1
+    fi
     start hdcp_tx22 >/dev/null 2>&1 || true
   fi
   CLASSPATH="$MODDIR/hdmi_plug.jar" /system/bin/app_process / HdmiPlug 1 >/dev/null 2>&1 || true
