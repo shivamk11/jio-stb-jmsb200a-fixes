@@ -37,14 +37,38 @@ fi
 # Remove unused firmware binaries so zero extra files remain
 rm -rf "$MODPATH/fw_patches"
 
-# Auto-fix MGM (MindTheGapps) module if installed
-for MGM_DIR in /data/adb/modules/MGM /data/adb/modules_update/MGM; do
+# Auto-fix MGM / MindTheGapps module ONLY if any fix is actually needed
+for MGM_DIR in \
+  /data/adb/modules/MGM \
+  /data/adb/modules_update/MGM \
+  /data/adb/modules/MindTheGapps-11-ATV \
+  /data/adb/modules_update/MindTheGapps-11-ATV; do
   [ -d "$MGM_DIR/system" ] || continue
-  ui_print "- Found MGM module at $MGM_DIR; applying JMSB200A GApps fixes..."
 
-  # Move GoogleServicesFramework from system_ext/priv-app to product/priv-app
   GSF_SRC="$MGM_DIR/system/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk"
   GSF_DST_DIR="$MGM_DIR/system/product/priv-app/GoogleServicesFramework"
+  SE_XML="$MGM_DIR/system/system_ext/etc/permissions/privapp-permissions-google-se.xml"
+  P_XML="$MGM_DIR/system/product/etc/permissions/privapp-permissions-google-p.xml"
+  SETUP_DIR="$MGM_DIR/system/product/priv-app/SetupWraithPrebuilt"
+
+  NEED_FIX=0
+  [ -f "$GSF_SRC" ] && [ ! -f "$GSF_DST_DIR/GoogleServicesFramework.apk" ] && NEED_FIX=1
+  [ -f "$SE_XML" ] && [ -f "$P_XML" ] && ! grep -q 'package="com.google.android.gsf"' "$P_XML" && NEED_FIX=1
+  [ -d "$SETUP_DIR" ] && NEED_FIX=1
+  for APP in PrebuiltGmsCorePano AndroidMediaShell Katniss Tubesky; do
+    if [ -f "$MGM_DIR/system/product/priv-app/$APP/$APP.apk" ] && [ -z "$(ls -A "$MGM_DIR/system/product/priv-app/$APP/lib/arm" 2>/dev/null)" ]; then
+      NEED_FIX=1
+    fi
+  done
+
+  if [ "$NEED_FIX" = "0" ]; then
+    ui_print "- GApps module at $MGM_DIR is already fixed; skipping GApps patches."
+    continue
+  fi
+
+  ui_print "- Found unfixed GApps module at $MGM_DIR; applying needed JMSB200A fixes..."
+
+  # Move GoogleServicesFramework from system_ext/priv-app to product/priv-app
   if [ -f "$GSF_SRC" ] && [ ! -f "$GSF_DST_DIR/GoogleServicesFramework.apk" ]; then
     mkdir -p "$GSF_DST_DIR"
     mv "$GSF_SRC" "$GSF_DST_DIR/GoogleServicesFramework.apk"
@@ -53,8 +77,6 @@ for MGM_DIR in /data/adb/modules/MGM /data/adb/modules_update/MGM; do
   fi
 
   # Merge GSF privapp-permissions into product XML
-  SE_XML="$MGM_DIR/system/system_ext/etc/permissions/privapp-permissions-google-se.xml"
-  P_XML="$MGM_DIR/system/product/etc/permissions/privapp-permissions-google-p.xml"
   if [ -f "$SE_XML" ] && [ -f "$P_XML" ] && ! grep -q 'package="com.google.android.gsf"' "$P_XML"; then
     GSF_BLOCK=$(sed -n '/<privapp-permissions package="com.google.android.gsf">/,/<\/privapp-permissions>/p' "$SE_XML")
     if [ -n "$GSF_BLOCK" ]; then
@@ -78,6 +100,12 @@ for MGM_DIR in /data/adb/modules/MGM /data/adb/modules_update/MGM; do
         ui_print "  + Extracted 32-bit lib/arm/*.so for $APP"
       fi
     done
+  fi
+
+  # Strip SetupWraithPrebuilt if present
+  if [ -d "$SETUP_DIR" ]; then
+    rm -rf "$SETUP_DIR" 2>/dev/null || true
+    ui_print "  + Removed SetupWraithPrebuilt"
   fi
 done
 

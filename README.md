@@ -143,8 +143,8 @@ adb -s YOUR_BOX_IP:5555 install your-launcher.apk
 ---
 
 ### Step 6 — Flash the 2 Magisk Zips (GApps + `jio-fixes.zip`)
-1. **First, flash GApps (`MGM`):**
-   - Create/obtain a `MindTheGapps` (`MindTheGapps-11.0.0-arm-ATV`) Magisk module zip (via `MagiskGAppsMaker` — `MGM`).
+1. **First, flash GApps (pre-fixed for `JMSB200A`):**
+   - Download [`MindTheGapps-11.0.0-arm-ATV-JMSB200A-fixed.zip`](https://github.com/shivamk11/jio-stb-jmsb200a-fixes/releases/tag/gapps-fixed-v1.0) from this repo's Releases *(already has `GoogleServicesFramework` in `/product/priv-app/`, merged GSF privapp XML, all 31 extracted 32-bit `lib/arm/*.so` libs, and `SetupWraithPrebuilt` stripped)*.
    - Flash it in **Magisk → Modules → Install from storage** (**do not reboot yet**).
 2. **Second, flash [`jio-fixes.zip`](https://github.com/shivamk11/jio-stb-jmsb200a-fixes/releases/latest) from this repo:**
    - Download `jio-fixes.zip` from [**Releases**](https://github.com/shivamk11/jio-stb-jmsb200a-fixes/releases/latest).
@@ -159,7 +159,7 @@ adb -s YOUR_BOX_IP:5555 install your-launcher.apk
    ```
 
 #### What `jio-fixes.zip` does for you automatically
-- **Auto-fixes `MGM` (GApps):** Moves `GoogleServicesFramework` to `/product/priv-app/`, merges its permissions XML, and extracts the 32-bit `lib/arm/*.so` libraries needed so Play Services, Play Store, Google Cast, and Assistant don't crash.
+- **Conditional GApps (`MGM` / `MindTheGapps`) auto-fix:** Checks if `GoogleServicesFramework`, GSF privapp XML, 32-bit `lib/arm/*.so` libs, or `SetupWraithPrebuilt` need fixing — if you flashed our pre-fixed `gapps-fixed-v1.0` zip, it cleanly skips those steps; if you used an unfixed GApps zip, it fixes only what's missing automatically.
 - **Patches system binaries (all-in-one for `24.1.39` & `25.1.9`):** Bundles and installs firmware-matched `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (fixes HDMI-CEC volume, TV remote control of the box, sideloading, BLE remote pairing, mic key routing, `android.settings.SETTINGS` priority over Jio Settings, and Android TV Remote Service binding) and clears `package_cache`. On any other firmware, it skips those 3 binaries cleanly and still applies all universal fixes.
 - **Hardens OTA & TR-069 Lock:** Hides `TR069`, `JioHttpUpdate`, `JioUsbUpdate`, `JioBackgroundScheduler`, and Jio bloat/ad APKs via Magisk `.replace`, sinkholes Jio OTA/TR-069 & ad/promo domains (`jtvp.cms.jio.com`, `siglyapi.jio.com`) in `/etc/hosts`, and sets `ota_disable_automatic_update=1`, `jio_software_update_download=0`, and `adb_allowed_connection_time=0` on boot.
 - **Built-in Bootloop Guard (`post-fs-data.sh` + `service.sh`):** Counts failed boots in `/cache/.jio_fixes_boot_count` and automatically disables Magisk modules if `sys.boot_completed=1` is not reached 3 times in a row.
