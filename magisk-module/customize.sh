@@ -105,3 +105,10 @@ rm -rf /data/system/package_cache/*
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MODPATH/post-fs-data.sh" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
+set_perm "$MODPATH/clear_ram_now.sh" 0 0 0755
+set_perm "$MODPATH/system/system_ext/priv-app/FranklinSystemExtras/FranklinSystemExtras.apk" 0 0 0644 u:object_r:system_file:s0
+set_perm "$MODPATH/system/system_ext/etc/permissions/privapp-permissions-franklin-extras.xml" 0 0 0644 u:object_r:system_file:s0
+
+# Link clear_ram_now.sh where FranklinSystemExtras QuickSettings expects it
+mkdir -p /data/adb/modules/jio_stb_optimize
+ln -sf /data/adb/modules/jio-fixes/clear_ram_now.sh /data/adb/modules/jio_stb_optimize/clear_ram_now.sh

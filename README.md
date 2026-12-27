@@ -5,7 +5,7 @@ Single repo covering **both** setups for the **Jio Set-Top Box (`JMSB200A`)**:
 | Option | Zip in this repo | Source folder | Status |
 |---|---|---|---|
 | **LineageOS 18.1 TV v2** (`18.1-20261215-UNOFFICIAL-jmsc200a`) | [`jmsb200a-lineage-qol-v1.0.zip`](jmsb200a-lineage-qol-v1.0.zip) | [`lineage-qol-module/`](lineage-qol-module/) | Verified daily driver (4K HDR + Dolby Atmos, Cast, Google TV Remote, clean HDCP 2.2) |
-| **Stock JioOS** (`24.1.39` & `25.1.9`) | [`jio-fixes.zip`](jio-fixes.zip) (`v1.5`) | [`magisk-module/`](magisk-module/) | Verified daily driver (Home, Mic, Play Store, OTA lock, CEC, Hi-Res BT) |
+| **Stock JioOS** (`24.1.39` & `25.1.9`) | [`jio-fixes.zip`](jio-fixes.zip) (`v1.6`) | [`magisk-module/`](magisk-module/) | Verified daily driver (Home, Mic, Play Store **without PIF/Zygisk**, Quick Settings tile, 60 FPS bootanim, Wi-Fi/Cast tuning, OTA lock, CEC, Hi-Res BT) |
 
 ---
 
@@ -172,7 +172,9 @@ adb -s YOUR_BOX_IP:5555 install your-launcher.apk
   - Stops the **28-minute sleep popup** (disables `com.jiostb.inactivitytimer` + hides APK + sets timeout to `0`)
   - Disables `SetupWraith` (prevents black screen after GApps) and `com.droidlogic.mictoggle`
   - Turns on **HDMI-CEC**, disables captive portal popups, sets Google Backdrop screensaver, and keeps the 9 critical Jio hardware/Bluetooth remote packages enabled
-  - Replaces Jio's boot video with a clean boot animation and mutes the wake chime
+- **60 FPS Google TV boot animation & optional clean splash logo:** Replaces Jio's boot video with the interpolated `720×414 @ 60fps` Google TV animation (`system/media/bootanimation.zip`) and mutes the wake chime. On `JMSB200A`, you can also replace `/mnt/vendor/odm_ext/logo_files/bootup.bmp` (exact `6,220,938`-byte `1920×1080` 24bpp BMP) with `clean_bootup.bmp` from `abhii-0510/JMSC200A-GoogleTV-OS`.
+- **Patched `FranklinSystemExtras.apk` (Quick Settings + Recent Apps):** Adds a single **Quick Settings** tile (rebuilt so *Display & sound* opens real Amlogic `DisplaySoundActivity`, Sleep icon fixed to `💤`, and *Optimize RAM* hooks `clear_ram_now.sh`) with zero conflicting overlays.
+- **Unused `lnt_dtvkit` daemon stopped + `rtl88x2es` Wi-Fi/Cast/UDP tuning:** Saves ~2% continuous idle CPU, disables Wi-Fi power save (`en_fwps=0`, `tpt_mode=0`, `scan_deny=0`), raises UDP/IGMP buffers (`4MB` rmem / `2MB` wmem), sets `sleep_timeout=-1`, and Doze-whitelists `mediashell`, `downloads`, and `vending`.
 
 ---
 
@@ -203,7 +205,7 @@ Everything core now works. If you want these extras:
 - **Android TV Remote Service** (`com.google.android.tv.remote.service`): install/update from Play Store if you want to control the box from the Google TV app on your phone (`jio-fixes.zip` already enables the system binding for it).
 - **MicBridge** (`dev.dedsec.micbridge`): if your remote's mic button still needs key interception in third-party apps, install MicBridge — `jio-fixes.zip` automatically enables its Accessibility service on boot.
 - **Gboard**: install from Play Store and set as default keyboard (`ime enable` / `ime set`) if you don't want Jio's keyboard.
-- **Play Store "Device isn't Play Protect certified" / search `403` fix**: Enable **Zygisk** in Magisk, flash **`osm0sis/PlayIntegrityFork`**, run `autopif4.sh`, and set `spoofProvider=1` + `spoofVendingFinger=1` in `custom.pif.prop` (keep `spoofVendingSdk=0` for Android TV apps). `jio-fixes.zip` (`v1.2+`) automates `zygisk=1`, enforces those flags, and auto-refreshes expired Canary fingerprints (>21 days) on boot. See [docs/root_causes.md](docs/root_causes.md#9-play-store-search--install-403-this-device-isnt-play-protect-certified).
+- **Play Store search & install work without `PlayIntegrityFork` / Zygisk:** Verified on a clean stock `25.1.9` + `MGM` + `jio-fixes.zip` install with `user_setup_complete=1` — dropping PIF/Zygisk frees ~60 MB RAM (`com.google.android.gms.unstable`). If you still ever see `403` / *"Device isn't Play Protect certified"*, `jio-fixes.zip` keeps dormant PIF auto-refresh support (`spoofProvider=1`, `spoofVendingFinger=1`, expiry-aware 24h loop) that activates automatically if `playintegrityfix` is installed. See [docs/root_causes.md](docs/root_causes.md#9-play-store-search--install-403-this-device-isnt-play-protect-certified).
 - **Remote Shortcut Remapping**: Install `jio_remote_remapper` from `themayankraut/OpenJioSTB-Systemless` for Triple-Tap to Map on TV + WebUI (`http://<STB_IP>:8080`), or use Key Mapper for custom combos.
 
 ---
@@ -212,7 +214,7 @@ Everything core now works. If you want these extras:
 
 | Doc | What's inside |
 |---|---|
-| [CHANGELOG.md](CHANGELOG.md) | Release history from `v1.0` to `v1.3` |
+| [CHANGELOG.md](CHANGELOG.md) | Release history for `jio-fixes.zip` (`v1.0`–`v1.6`) and `jmsb200a-lineage-qol` (`v1.0`) |
 | [docs/root_causes.md](docs/root_causes.md) | Deep technical explanation of why Home, Mic, Assistant Settings, and the sleep overlay broke |
 | [docs/package_allowlist.md](docs/package_allowlist.md) | Which 9 Jio packages **must never be disabled** (or your remote breaks) vs ~40 safe to disable |
 | [docs/smali_patches.md](docs/smali_patches.md) | All 18 Smali/Manifest edits in `services.jar`, `PackageInstaller.apk`, and `DroidTvSettings.apk` (if you're on a firmware other than `24.1.39` / `25.1.9`) |
@@ -222,6 +224,12 @@ Everything core now works. If you want these extras:
 ---
 
 ## Credits
+- **[abhii-0510/JMSC200A-GoogleTV-OS](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS)** — `FranklinSystemExtras.apk` source (Quick Settings & Recents), `clear_ram_now.sh`, 60 FPS Google TV boot animation, clean `android [tv]` `bootup.bmp`, Realtek `rtl88x2es` Wi-Fi/Cast/UDP tuning, and `stop lnt_dtvkit`
+- **[themayankraut/OpenJioSTB-Systemless](https://github.com/themayankraut/OpenJioSTB-Systemless)** — Bootloop protector, Hi-Res Bluetooth codec props, `jio_assistant_mic`, and `jio_remote_remapper`
 - **[krishnasen2401/jiostb](https://github.com/krishnasen2401/jiostb)** — ADB unlocker, `1CLICK_POST_ADB_SETUP`, and `dnshole` ad domains
-- **[themayankraut/OpenJioSTB-Systemless](https://github.com/themayankraut/OpenJioSTB-Systemless)** — Bootloop protector, Hi-Res Bluetooth codec props, and `jio_remote_remapper`
 - **[JFC-Group/Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)** — Bootloader unlock, SELinux permissive, and `boot.img` root tools
+- **[usefulnpc/JMSC200A-lineage-os-tv](https://github.com/usefulnpc/JMSC200A-lineage-os-tv)** — Base LineageOS 18.1 Android TV firmware port
+- **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** — Systemless root & hosts
+- **[LineageOS/MindTheGapps](https://wiki.lineageos.org/gapps/)** — Android 11 TV Google Apps
+- **[Massacre80/franklin-os](https://github.com/Massacre80/franklin-os)** — Franklin OS UI design inspiration
+- **[Gathin23/cleanyourtv](https://github.com/Gathin23/cleanyourtv)** — CleanYourTV launcher

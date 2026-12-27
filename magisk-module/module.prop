@@ -1,6 +1,6 @@
 id=jio-fixes
 name=Jio JMSB200A Fixes (All-in-One)
-version=v1.5
-versionCode=6
+version=v1.6
+versionCode=7
 author=community
-description=All-in-one Android TV fixes for Jio JMSB200A: patched services.jar/PackageInstaller/DroidTvSettings (24.1.39 & 25.1.9), MGM auto-fix, OTA/TR-069 lock, hosts sinkhole, HDMI-CEC, voice, overlays, and inactivity timer hide
+description=All-in-one Android TV fixes for Jio JMSB200A: patched services.jar/PackageInstaller/DroidTvSettings (24.1.39 & 25.1.9), MGM auto-fix, OTA/TR-069 lock, hosts sinkhole, HDMI-CEC, voice, overlays, 60fps bootanim, Wi-Fi/Cast tuning, lnt_dtvkit stop, and inactivity timer hide

@@ -101,6 +101,44 @@ rm -rf /cache/ota_package_ab/* /data/ota_package/* 2>/dev/null || true
 settings put global network_avoid_bad_wifi 0
 settings put global wifi_scan_throttle_enabled 0
 settings put global google_cast_status 1
+settings put global send_action_app_error 0
+settings put global stay_on_while_plugged_in 0
+settings put secure sleep_timeout -1
+
+# 7b. Low-latency Wi-Fi / Cast / Miracast tuning (Realtek rtl88x2es) & UDP/IGMP buffers
+[ -w /proc/net/rtl88x2es/wlan0/en_fwps ] && echo 0 > /proc/net/rtl88x2es/wlan0/en_fwps 2>/dev/null || true
+[ -w /proc/net/rtl88x2es/wlan0/tpt_mode ] && echo 0 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null || true
+[ -w /proc/net/rtl88x2es/wlan0/scan_deny ] && echo 0 > /proc/net/rtl88x2es/wlan0/scan_deny 2>/dev/null || true
+sysctl -w net.core.rmem_max=4194304 >/dev/null 2>&1 || true
+sysctl -w net.core.rmem_default=1048576 >/dev/null 2>&1 || true
+sysctl -w net.core.wmem_max=2097152 >/dev/null 2>&1 || true
+sysctl -w net.core.netdev_max_backlog=2500 >/dev/null 2>&1 || true
+sysctl -w net.ipv4.igmp_max_memberships=64 >/dev/null 2>&1 || true
+sysctl -w net.core.optmem_max=65536 >/dev/null 2>&1 || true
+
+# Keep Cast, Downloads & Play Store alive during Backdrop screensaver without disabling Doze globally
+for _wl in com.google.android.apps.mediashell com.android.providers.downloads com.android.vending; do
+  if pm path "$_wl" >/dev/null 2>&1; then
+    dumpsys deviceidle whitelist +"$_wl" >/dev/null 2>&1 || true
+  fi
+done
+
+# 7c. Stop unused DVB/DTVKit daemon (burns ~2% idle CPU continuously on JMSB200A;
+#     vendor init triggers it on dev.bootcomplete=1, so loop briefly in background)
+(
+  _i=0
+  while [ "$_i" -lt 6 ]; do
+    [ "$(getprop init.svc.lnt_dtvkit)" = "running" ] && stop lnt_dtvkit >/dev/null 2>&1 || true
+    sleep 2
+    _i=$((_i + 1))
+  done
+) &
+
+# 7d. Ensure FranklinSystemExtras Optimize RAM hook exists
+if [ -x /data/adb/modules/jio-fixes/clear_ram_now.sh ] && [ ! -e /data/adb/modules/jio_stb_optimize/clear_ram_now.sh ]; then
+  mkdir -p /data/adb/modules/jio_stb_optimize
+  ln -sf /data/adb/modules/jio-fixes/clear_ram_now.sh /data/adb/modules/jio_stb_optimize/clear_ram_now.sh
+fi
 
 # 8. Universal Remote EDID properties (populate sys.edid.omni.* from live HDMI EDID if unset)
 if [ -r /sys/class/amhdmitx/amhdmitx0/edid ] && [ -z "$(getprop sys.edid.omni.manuname)" ]; then

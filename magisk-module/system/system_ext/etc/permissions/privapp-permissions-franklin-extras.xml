@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <privapp-permissions package="com.jio.franklin.extras">
+        <permission name="android.permission.WRITE_SETTINGS" />
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.DEVICE_POWER" />
+        <permission name="android.permission.REBOOT" />
+        <permission name="android.permission.WRITE_DREAM_STATE" />
+        <permission name="android.permission.READ_DREAM_STATE" />
+        <permission name="android.permission.PACKAGE_USAGE_STATS" />
+        <permission name="android.permission.FORCE_STOP_PACKAGES" />
+        <permission name="android.permission.REAL_GET_TASKS" />
+        <permission name="android.permission.REMOVE_TASKS" />
+    </privapp-permissions>
+</permissions>

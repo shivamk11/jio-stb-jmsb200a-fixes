@@ -39,6 +39,18 @@ First complete, cold-boot-verified QoL Magisk module for **LineageOS 18.1 TV v2 
 
 ## Stock JioOS `24.1.39` / `25.1.9` (`jio-fixes.zip`)
 
+## [v1.6] — 2026-12-27
+### Added
+- **60 FPS Google TV Boot Animation (`system/media/bootanimation.zip`):** Replaced boot animation with the interpolated `720×414 @ 60fps` Google TV animation (`Stored`, credit: `abhii-0510/JMSC200A-GoogleTV-OS`).
+- **Patched `FranklinSystemExtras.apk` (`system/system_ext/priv-app/FranklinSystemExtras/`):**
+  - Integrated Quick Settings sheet (with `clear_ram_now.sh` hook for one-tap *Optimize RAM*) and Recent Apps switcher (`privapp-permissions-franklin-extras.xml` included; no conflicting overlays).
+  - Rebuilt from source: **Display & sound** tile now opens real Amlogic `com.android.tv.settings/.device.displaysound.DisplaySoundActivity` (`"HDR, CEC, Audio"` subtitle), replaced missing Sleep icon glyph (`\u23FB`) with `💤`, and moved `LEANBACK_LAUNCHER` onto `.QuickSettingsActivity` for a single CleanYourTV **Quick Settings** tile (also mappable in `hotkeys.conf`).
+- **Stop Unused `lnt_dtvkit` Daemon (`service.sh`):** Loops briefly after `dev.bootcomplete=1` to stop `lnt.hardware.dtvkit@1.0-service` (saves ~2% continuous idle CPU & 89 MB VmSize on `JMSB200A`).
+- **Realtek `rtl88x2es` Wi-Fi / Cast / Miracast Tuning (`service.sh`):** Sets `en_fwps=0`, `tpt_mode=0`, `scan_deny=0`, raises UDP/IGMP buffers (`rmem_max=4MB`, `rmem_default=1MB`, `wmem_max=2MB`, `netdev_max_backlog=2500`, `igmp_max_memberships=64`, `optmem_max=65536`), sets `send_action_app_error=0`, `stay_on_while_plugged_in=0`, `sleep_timeout=-1`, and Doze-whitelists `mediashell`, `downloads`, and `vending`.
+
+### Notes
+- Confirmed Play Store **search and install** both work cleanly on stock `25.1.9` + `MGM` + `jio-fixes.zip` **without `PlayIntegrityFork` or Zygisk** (frees ~60 MB RAM). Dormant PIF auto-refresh remains in `service.sh` only if manually installed.
+
 ## [v1.5] — 2026-12-23
 ### Fixed
 - **Expiry-Aware PlayIntegrityFix Refresh (`service.sh`)**: Parses `# Estimated Expiry: YYYY-MM-DD` directly from `custom.pif.prop` and refreshes when today ≥ expiry (falling back to `-mtime +21` if no expiry line exists), preventing expired Canary props generated less than 21 days earlier from waiting too long.
