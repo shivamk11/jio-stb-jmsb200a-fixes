@@ -112,3 +112,6 @@ set_perm "$MODPATH/system/system_ext/etc/permissions/privapp-permissions-frankli
 # Link clear_ram_now.sh where FranklinSystemExtras QuickSettings expects it
 mkdir -p /data/adb/modules/jio_stb_optimize
 ln -sf /data/adb/modules/jio-fixes/clear_ram_now.sh /data/adb/modules/jio_stb_optimize/clear_ram_now.sh
+
+# Strip SetupWraithPrebuilt from MGM if present (prevents first-boot crash/black screen)
+rm -rf /data/adb/modules/MGM/system/product/priv-app/SetupWraithPrebuilt 2>/dev/null || true

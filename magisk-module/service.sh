@@ -57,13 +57,26 @@ for pkg in \
   com.android.app.jio.voiceassist \
   com.jiostb.inactivitytimer \
   com.google.android.tungsten.setupwraith \
-  com.droidlogic.mictoggle
+  com.droidlogic.mictoggle \
+  com.android.providers.calendar \
+  com.google.android.syncadapters.calendar \
+  com.google.android.feedback \
+  com.google.android.onetimeinitializer \
+  com.android.wallpaperbackup \
+  com.android.dreams.basic
 do
   if ! echo "$DISABLED" | grep -q "^package:${pkg}$"; then
     pm disable-user --user 0 "$pkg" 2>/dev/null || true
     am force-stop "$pkg" 2>/dev/null || true
   fi
 done
+
+# Only disable Jio keyboard when another IME (e.g. Gboard) is already installed
+if pm list packages com.google.android.inputmethod.latin 2>/dev/null | grep -q "^package:com.google.android.inputmethod.latin$"; then
+  if ! echo "$DISABLED" | grep -q "^package:com.jio.keyboard.swarachakra$"; then
+    pm disable-user --user 0 com.jio.keyboard.swarachakra 2>/dev/null || true
+  fi
+fi
 
 for pkg in \
   com.jio.doubletaphome.overlay \
