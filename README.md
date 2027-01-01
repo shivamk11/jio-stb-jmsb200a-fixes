@@ -5,7 +5,7 @@ Single repo covering **both** setups for the **Jio Set-Top Box (`JMSB200A`)**:
 | Option | Zip in this repo | Source folder | Status |
 |---|---|---|---|
 | **LineageOS 18.1 TV v2** (`18.1-20261215-UNOFFICIAL-jmsc200a`) | [`jmsb200a-lineage-qol-v1.0.zip`](jmsb200a-lineage-qol-v1.0.zip) | [`lineage-qol-module/`](lineage-qol-module/) | Verified daily driver (4K HDR + Dolby Atmos, Cast, Google TV Remote, clean HDCP 2.2) |
-| **Stock JioOS** (`24.1.39` & `25.1.9`) | [`jio-fixes.zip`](jio-fixes.zip) (`v1.6`) | [`magisk-module/`](magisk-module/) | Verified daily driver (Home, Mic, Play Store **without PIF/Zygisk**, Quick Settings tile, 60 FPS bootanim, Wi-Fi/Cast tuning, OTA lock, CEC, Hi-Res BT) |
+| **Stock JioOS** (`24.1.39` & `25.1.9`) | [`jio-fixes.zip`](jio-fixes.zip) (`v1.7`) | [`magisk-module/`](magisk-module/) | Verified daily driver (Home, Mic, Play Store **without PIF/Zygisk**, Netflix 4K HDR + Atmos **with AV1 hang fix**, Quick Settings tile, 60 FPS bootanim, Wi-Fi/Cast tuning, OTA lock, CEC, Hi-Res BT) |
 
 ---
 
@@ -174,6 +174,7 @@ adb -s YOUR_BOX_IP:5555 install your-launcher.apk
   - Turns on **HDMI-CEC**, disables captive portal popups, sets Google Backdrop screensaver, and keeps the 9 critical Jio hardware/Bluetooth remote packages enabled
 - **60 FPS Google TV boot animation & optional clean splash logo:** Replaces Jio's boot video with the interpolated `720×414 @ 60fps` Google TV animation (`system/media/bootanimation.zip`) and mutes the wake chime. On `JMSB200A`, you can also replace `/mnt/vendor/odm_ext/logo_files/bootup.bmp` (exact `6,220,938`-byte `1920×1080` 24bpp BMP) with `clean_bootup.bmp` from `abhii-0510/JMSC200A-GoogleTV-OS`.
 - **Patched `FranklinSystemExtras.apk` (Quick Settings + Recent Apps):** Adds a single **Quick Settings** tile (rebuilt so *Display & sound* opens real Amlogic `DisplaySoundActivity`, Sleep icon fixed to `💤`, and *Optimize RAM* hooks `clear_ram_now.sh`) with zero conflicting overlays.
+- **Netflix secure-AV1 20% loading hang fix (`system/vendor/etc/media_codecs.xml`):** Comments out only `OMX.amlogic.av1.decoder.awesome2.secure` (`ammvdec_av1_v4l` resets with `es frames buffering: 0` on stock `25.1.9` too). Non-secure AV1 and secure HEVC remain enabled for instant 4K HEVC HDR + Dolby Atmos.
 - **Unused `lnt_dtvkit` daemon stopped + `rtl88x2es` Wi-Fi/Cast/UDP tuning:** Saves ~2% continuous idle CPU, disables Wi-Fi power save (`en_fwps=0`, `tpt_mode=0`, `scan_deny=0`), raises UDP/IGMP buffers (`4MB` rmem / `2MB` wmem), sets `sleep_timeout=-1`, and Doze-whitelists `mediashell`, `downloads`, and `vending`.
 
 ---

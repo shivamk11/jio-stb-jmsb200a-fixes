@@ -39,6 +39,10 @@ First complete, cold-boot-verified QoL Magisk module for **LineageOS 18.1 TV v2 
 
 ## Stock JioOS `24.1.39` / `25.1.9` (`jio-fixes.zip`)
 
+## [v1.7] — 2027-01-01
+### Fixed
+- **Netflix Next-Episode / 20% Loading Hang (`system/vendor/etc/media_codecs.xml`):** Commented out **only** `OMX.amlogic.av1.decoder.awesome2.secure` (whose `ammvdec_av1_v4l` resets with `es frames buffering: 0` on stock `25.1.9` just like on LineageOS 18.1 — verified live on Box 1 during Netflix binge playback). Non-secure `OMX.amlogic.av1.decoder.awesome2` (YouTube/Plex/etc.) and secure HEVC (`OMX.amlogic.hevc.decoder.awesome2.secure`) remain enabled, so Netflix plays **4K HEVC HDR + Dolby Atmos** immediately without stalling.
+
 ## [v1.6] — 2026-12-27
 ### Added
 - **60 FPS Google TV Boot Animation (`system/media/bootanimation.zip`):** Replaced boot animation with the interpolated `720×414 @ 60fps` Google TV animation (`Stored`, credit: `abhii-0510/JMSC200A-GoogleTV-OS`).
